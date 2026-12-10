@@ -1,17 +1,36 @@
-/* Low-fidelity wireframe styles: greys only, no brand colour, no images. */
+/* Wireframe styles with palette colours only. Layout is unchanged.
+   Dark is the default (Floodlit Night). Light follows the system setting (Floodlit Day).
+   Colours come from notes/palette.md. */
 
 :root {
-  color-scheme: light;
-  --ink: #222;
-  --mute: #666;
-  --line: #999;
-  --fill: #f2f2f2;
-  --paper: #fff;
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+  /* Floodlit Night */
+  --paper: #0B1220;   /* screen background */
+  --fill: #131D31;    /* cards and filled boxes */
+  --ink: #F1EFE6;     /* text */
+  --mute: #9AA6B8;    /* secondary text */
+  --line: #6B7896;    /* borders */
+  --action: #B5F23D;  /* the one main button (volt) */
+  --on-action: #0B1220;
+  font-family: 'Noto Sans', 'Noto Sans Arabic', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   color: var(--ink);
-  background: #e6e6e6;
+  background: var(--paper);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    /* Floodlit Day */
+    --paper: #F4F1EA;
+    --fill: #FFFFFF;
+    --ink: #0B1220;
+    --mute: #4B5870;
+    --line: #6B7896;
+    --action: #4D7C0F;
+    --on-action: #FFFFFF;
+  }
 }
 
 * {
@@ -104,7 +123,7 @@ a {
 
 .bar {
   height: 8px;
-  background: #ccc;
+  background: var(--line);
   border-radius: 2px;
 }
 
@@ -157,8 +176,9 @@ a {
 }
 
 .btn.primary {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--on-action);
   font-weight: 600;
 }
 
@@ -207,7 +227,7 @@ a {
 }
 
 .slot.taken {
-  background: #ddd;
+  background: var(--fill);
   border-style: solid;
 }
 

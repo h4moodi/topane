@@ -1,6 +1,10 @@
 import { Component, StrictMode, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, MemoryRouter, Route, Routes } from 'react-router';
+import '@fontsource/noto-sans/400.css';
+import '@fontsource/noto-sans/600.css';
+import '@fontsource/noto-sans-arabic/400.css';
+import '@fontsource/noto-sans-arabic/600.css';
 import './styles.css';
 import { AppShell } from './components/AppShell';
 import { useTopane } from './lib/store';

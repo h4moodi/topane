@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topane palette options: preview</title>
+<style>
+  body { margin: 0; padding: 24px; font-family: system-ui, "Segoe UI", Arial, sans-serif; background: #8a8a8a; color: #111; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  .intro { margin: 0 0 20px; font-size: 14px; color: #fff; max-width: 900px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; align-items: start; }
+  .opt { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  .head { padding: 14px 16px; background: #1d1d1d; color: #fff; }
+  .head b { font-size: 16px; }
+  .head p { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: #ddd; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px; background: #f3f3f3; }
+  .sw { border-radius: 6px; padding: 6px; min-height: 44px; border: 1px solid rgba(0,0,0,.15); display: flex; flex-direction: column; justify-content: flex-end; font-size: 10px; line-height: 1.2; }
+  .sw b { font-size: 11px; }
+  .phoneWrap { padding: 16px; background: #e6e6e6; display: flex; justify-content: center; }
+
+  /* Sample screen. Colours come from CSS variables set per option. */
+  .phone { width: 300px; height: 560px; border: 9px solid #111; border-radius: 26px; overflow: hidden; background: var(--base); color: var(--text); display: flex; flex-direction: column; font-size: 14px; }
+  .top { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .top .mute { font-weight: 400; font-size: 12px; color: var(--mute); }
+  .body { padding: 12px 14px; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+  .mute { color: var(--mute); font-size: 12px; }
+  .pitch { position: relative; height: 110px; border-radius: 10px; background: var(--pitch); overflow: hidden; }
+  .pitch .outline { position: absolute; inset: 8px; border: 2px solid var(--line); border-radius: 4px; }
+  .pitch .mid { position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px solid var(--line); }
+  .pitch .circle { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 2px solid var(--line); border-radius: 50%; }
+  .kit { position: absolute; top: 50%; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%; }
+  .kit.home { left: 22%; background: #2F6BDF; }
+  .kit.away { left: 68%; background: var(--kitAway); border: 2px solid var(--kitAwayRing); box-sizing: border-box; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--panel); border: 1px solid var(--border); }
+  .chip.ok { color: var(--ok); }
+  .chip.wait { color: var(--wait); }
+  .chip.err { color: var(--err); }
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .slot { height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--mute); border: 1px dashed var(--border); background: var(--empty); }
+  .slot.filled { border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+  .btn { width: 100%; padding: 11px; border-radius: 10px; border: 0; font-size: 15px; font-weight: 700; background: var(--primary); color: var(--onPrimary); }
+  .btn2 { width: 100%; padding: 10px; border-radius: 10px; font-size: 14px; font-weight: 600; background: transparent; color: var(--text); border: 1.5px solid var(--border); }
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--border); padding: 0 0 8px; background: var(--base); }
+  .tabs span { text-align: center; font-size: 10px; color: var(--mute); padding-top: 8px; border-top: 3px solid transparent; }
+  .tabs span.on { color: var(--text); border-top-color: var(--active); font-weight: 700; }
+  .note { padding: 10px 16px; font-size: 12px; color: #333; background: #fff; border-top: 1px solid #ddd; line-height: 1.4; }
+</style>
+</head>
+<body>
+<h1>Topane palette options</h1>
+<p class="intro">Each option is applied to the same sample screen: a pitch card, status chips (each with an icon and a word, so colour is never the only signal), a lineup, a primary button and the tab bar. The text is placeholder wording, not product content. Pitch lines in Option A use the chalk text colour, since that option has no separate pitch colour.</p>
+<div class="grid" id="grid"></div>
+
+<script>
+const OPTIONS = {
+  A: {
+    name: 'Option A: Floodlit Night (recommended)',
+    note: 'Dark stadium at night, chalk text, orange as the one action colour. Strength: fits a night match. Weakness: harder to read in bright sun.',
+    swatches: [['Base','#0B1220'],['Panel','#131D31'],['Text','#F1EFE6'],['Secondary','#9AA6B8'],['Border','#6B7896'],['Action','#FF6B35'],['Success','#4ADE80'],['Waiting','#FBBF24'],['Error','#FF7A7A'],['Home kit','#2F6BDF']],
+    vars: {'--base':'#0B1220','--panel':'#131D31','--text':'#F1EFE6','--mute':'#9AA6B8','--border':'#6B7896','--primary':'#FF6B35','--onPrimary':'#0B1220','--ok':'#4ADE80','--wait':'#FBBF24','--err':'#FF7A7A','--active':'#F1EFE6','--pitch':'#131D31','--line':'#F1EFE6','--empty':'transparent','--kitAway':'#F1EFE6','--kitAwayRing':'#0B1220'}
+  },
+  B: {
+    name: 'Option B: Matchday Chalk (light)',
+    note: 'White pitch with dark green lines. Strength: most readable, including outdoors and in print. Weakness: the brand green is also the success colour, so states need their word and icon.',
+    swatches: [['Base','#F6F4EE'],['Surface','#FFFFFF'],['Text','#14202E'],['Secondary','#55606E'],['Border','#767D88'],['Brand green','#1E6B3C'],['Action','#B4370A'],['Empty spot','#D5EBDC'],['Error','#B42318'],['Warning','#92400E'],['Home kit','#2F6BDF']],
+    vars: {'--base':'#F6F4EE','--panel':'#FFFFFF','--text':'#14202E','--mute':'#55606E','--border':'#767D88','--primary':'#B4370A','--onPrimary':'#FFFFFF','--ok':'#1E6B3C','--wait':'#92400E','--err':'#B42318','--active':'#1E6B3C','--pitch':'#1E6B3C','--line':'#FFFFFF','--empty':'#D5EBDC','--kitAway':'#FFFFFF','--kitAwayRing':'#14202E'}
+  },
+  C: {
+    name: 'Option C: Stadium Navy and Gold',
+    note: 'Deep navy with gold as the action colour, turf green only in illustrations. Strength: gold stands out strongly. Weakness: gold and warning orange are both warm, so the warning state leans on its icon and word.',
+    swatches: [['Base','#0E1A2B'],['Surface','#16243A'],['Text','#F5F1E6'],['Secondary','#A9B4C6'],['Border','#7385A0'],['Action gold','#FFC53D'],['Success','#3DBE7A'],['Warning','#FF9F1C'],['Error','#FF7A7A'],['Turf','#2D7D4F'],['Home kit','#2F6BDF']],
+    vars: {'--base':'#0E1A2B','--panel':'#16243A','--text':'#F5F1E6','--mute':'#A9B4C6','--border':'#7385A0','--primary':'#FFC53D','--onPrimary':'#0E1A2B','--ok':'#3DBE7A','--wait':'#FF9F1C','--err':'#FF7A7A','--active':'#FFC53D','--pitch':'#2D7D4F','--line':'#F5F1E6','--empty':'transparent','--kitAway':'#F5F1E6','--kitAwayRing':'#0E1A2B'}
+  }
+};
+
+function textOn(hex) {
+  const c = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255)
+    .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  return L > 0.4 ? '#111' : '#fff';
+}
+
+function cssVars(obj) {
+  return Object.entries(obj).map(([k, v]) => k + ':' + v).join(';');
+}
+
+function renderOption(p) {
+  const swatches = p.swatches.map(([n, h]) =>
+    `<div class="sw" style="background:${h};color:${textOn(h)}"><b>${n}</b><span>${h}</span></div>`).join('');
+  const tabs = ['Home', 'Map', 'Bookings', 'Invites', 'Account']
+    .map((t, i) => `<span class="${i === 0 ? 'on' : ''}">${t}</span>`).join('');
+  return `
+  <section class="opt">
+    <div class="head"><b>${p.name}</b><p>${p.note}</p></div>
+    <div class="swatches">${swatches}</div>
+    <div class="phoneWrap">
+      <div class="phone" style="${cssVars(p.vars)}">
+        <div class="top"><span>Topane</span><span class="mute">Find a pitch</span></div>
+        <div class="body">
+          <div class="pitch">
+            <div class="outline"></div><div class="mid"></div><div class="circle"></div>
+            <div class="kit home"></div><div class="kit away"></div>
+          </div>
+          <div class="card">
+            <b>Pitch name</b>
+            <div class="mute">Sample text, 5-a-side</div>
+            <div class="chips">
+              <span class="chip ok">✓ Confirmed</span>
+              <span class="chip wait">⏳ Waiting</span>
+              <span class="chip err">! Problem</span>
+            </div>
+          </div>
+          <div class="slots">
+            <div class="slot filled">Player</div><div class="slot filled">Player</div><div class="slot filled">Player</div>
+            <div class="slot">Empty</div><div class="slot">Empty</div><div class="slot">Empty</div>
+          </div>
+          <button class="btn" type="button">Book pitch</button>
+          <button class="btn2" type="button">Invite a player</button>
+        </div>
+        <div class="tabs">${tabs}</div>
+      </div>
+    </div>
+  </section>`;
+}
+
+document.getElementById('grid').innerHTML = Object.values(OPTIONS).map(renderOption).join('');
+</script>
+</body>
+</html>

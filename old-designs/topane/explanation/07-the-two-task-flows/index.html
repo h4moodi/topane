@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. The two task flows · Topane architecture</title>
+<meta name="description" content="Following Topane's two task flows end to end, booking a pitch and building a team, through every URL, screen, store read and store write, including the payment step and the spectator view.">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-start" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-bib" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b35"/></marker>
+    <marker id="ar-turf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34c77b"/></marker>
+    <marker id="ar-sky" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6fa8ff"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="../index.html">Topane<span>.</span></a>
+    <span class="where">Lecture 7 of 11: The two task flows</span>
+    <nav aria-label="Lecture">
+      <a href="../06-the-domain-data-and-time/index.html">Previous</a>
+      <a href="../index.html">Contents</a>
+      <a href="../08-styling-and-the-design-system/index.html">Next</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <div class="lecture-head">
+    <div class="shirt" aria-hidden="true">07</div>
+    <h1>The two task flows</h1>
+    <p class="lede">So far we have studied the parts one at a time. Today we watch them work together. We follow a user through both task flows from your HCI brief, and at every step ask the same four questions: what is the address, which screen is showing, what does it read, and what does it change?</p>
+  </div>
+
+  <ol class="strip" aria-label="All lectures">
+    <li><a href="../01-the-big-picture/index.html" title="The big picture">1</a></li>
+    <li><a href="../02-build-and-tooling/index.html" title="Build and tooling">2</a></li>
+    <li><a href="../03-react-and-components/index.html" title="React and components">3</a></li>
+    <li><a href="../04-routing-and-the-app-shell/index.html" title="Routing and the app shell">4</a></li>
+    <li><a href="../05-state-and-persistence/index.html" title="State and persistence">5</a></li>
+    <li><a href="../06-the-domain-data-and-time/index.html" title="The domain: data and time">6</a></li>
+    <li><a href="../07-the-two-task-flows/index.html" aria-current="page" title="The two task flows">7</a></li>
+    <li><a href="../08-styling-and-the-design-system/index.html" title="Styling and the design system">8</a></li>
+    <li><a href="../09-motion-and-scroll/index.html" title="Motion and scroll">9</a></li>
+    <li><a href="../10-the-3d-scene/index.html" title="The 3D scene">10</a></li>
+    <li><a href="../11-quality-security-access-tests/index.html" title="Quality: security, access, tests">11</a></li>
+  </ol>
+
+  <p>The diagrams in this lecture are <dfn>swimlane diagrams</dfn>. Time runs left to right. Each horizontal lane is one participant: the user, the screen, the store, and (for flow 2) the simulator that plays the other players. Reading down a column tells you everything that happens in one step.</p>
+
+  <!-- ============================================================ 7.1 -->
+  <h2><span class="sec">7.1</span>Flow 1: find and book a pitch</h2>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 980 470" role="img" aria-labelledby="f71t">
+      <title id="f71t">Flow 1 as a swimlane diagram over six steps: search on Home, choose a pitch on Pitches, pick a day and hour on PitchDetail, choose payment and pay on Review, wait while createBooking writes to the store and localStorage, then see Confirmation.</title>
+      <!-- lanes -->
+      <rect x="10" y="40" width="960" height="78" rx="10" class="box plat" style="fill:rgb(111 168 255 / .05)"/>
+      <rect x="10" y="126" width="960" height="122" rx="10" class="box" style="fill:rgb(241 239 230 / .025)"/>
+      <rect x="10" y="256" width="960" height="96" rx="10" class="box data" style="fill:rgb(52 199 123 / .05)"/>
+      <rect x="10" y="360" width="960" height="70" rx="10" class="box plat" style="fill:rgb(111 168 255 / .03)"/>
+      <text x="22" y="84" class="h t-sky">User</text>
+      <text x="22" y="192" class="h">Screen</text>
+      <text x="22" y="309" class="h t-turf">Store</text>
+      <text x="22" y="400" class="h t-sky">Disk</text>
+
+      <!-- column headers -->
+      <text x="160" y="26" text-anchor="middle" class="s">1</text>
+      <text x="300" y="26" text-anchor="middle" class="s">2</text>
+      <text x="440" y="26" text-anchor="middle" class="s">3</text>
+      <text x="580" y="26" text-anchor="middle" class="s">4</text>
+      <text x="720" y="26" text-anchor="middle" class="s">5</text>
+      <text x="870" y="26" text-anchor="middle" class="s">6</text>
+
+      <!-- user lane -->
+      <text x="160" y="72" text-anchor="middle" class="s">types "ankawa",</text><text x="160" y="90" text-anchor="middle" class="s">presses Search</text>
+      <text x="300" y="72" text-anchor="middle" class="s">taps a</text><text x="300" y="90" text-anchor="middle" class="s">pitch card</text>
+      <text x="440" y="72" text-anchor="middle" class="s">picks a day and</text><text x="440" y="90" text-anchor="middle" class="s">hour, Book Now</text>
+      <text x="580" y="72" text-anchor="middle" class="s">keeps FastPay,</text><text x="580" y="90" text-anchor="middle" class="s">presses Pay</text>
+      <text x="720" y="72" text-anchor="middle" class="s">sees a spinner</text><text x="720" y="90" text-anchor="middle" class="s">for 1.3 s</text>
+      <text x="870" y="72" text-anchor="middle" class="s">"Booking</text><text x="870" y="90" text-anchor="middle" class="s">Confirmed!"</text>
+
+      <!-- screen lane -->
+      <rect x="100" y="140" width="120" height="92" rx="10" class="box"/><text x="160" y="170" text-anchor="middle" class="h">Home</text><text x="160" y="196" text-anchor="middle" class="m">#/</text>
+      <rect x="240" y="140" width="120" height="92" rx="10" class="box"/><text x="300" y="170" text-anchor="middle" class="h">Pitches</text><text x="300" y="196" text-anchor="middle" class="m">?q=ankawa</text>
+      <rect x="380" y="140" width="120" height="92" rx="10" class="box"/><text x="440" y="170" text-anchor="middle" class="h">PitchDetail</text><text x="440" y="196" text-anchor="middle" class="m">/pitch/akkad</text>
+      <rect x="520" y="140" width="120" height="92" rx="10" class="box focus"/><text x="580" y="170" text-anchor="middle" class="h">Review</text><text x="580" y="196" text-anchor="middle" class="m">/book/akkad/</text><text x="580" y="214" text-anchor="middle" class="m">…/19</text>
+      <rect x="660" y="140" width="120" height="92" rx="10" class="box focus"/><text x="720" y="170" text-anchor="middle" class="h">Review</text><text x="720" y="196" text-anchor="middle" class="s">paying = true</text><text x="720" y="214" text-anchor="middle" class="s">button locked</text>
+      <rect x="810" y="140" width="120" height="92" rx="10" class="box"/><text x="870" y="170" text-anchor="middle" class="h">Confirmation</text><text x="870" y="196" text-anchor="middle" class="m">/booking/</text><text x="870" y="214" text-anchor="middle" class="m">TP-…</text>
+      <path d="M220 186 H238" class="wire"/>
+      <path d="M360 186 H378" class="wire"/>
+      <path d="M500 186 H518" class="wire"/>
+      <path d="M640 186 H658" class="wire"/>
+      <path d="M780 186 H808" class="wire focus"/>
+      <text x="795" y="250" text-anchor="middle" class="s t-bib">replace</text>
+
+      <!-- store lane -->
+      <text x="440" y="290" text-anchor="middle" class="s">reads bookings</text><text x="440" y="308" text-anchor="middle" class="s">for slotState</text>
+      <text x="580" y="290" text-anchor="middle" class="s">reads bookings,</text><text x="580" y="308" text-anchor="middle" class="s">re-checks slot</text>
+      <rect x="660" y="270" width="120" height="68" rx="10" class="box focus"/><text x="720" y="296" text-anchor="middle" class="m t-bib">createBooking()</text><text x="720" y="318" text-anchor="middle" class="s">checks, then set()</text>
+      <text x="870" y="290" text-anchor="middle" class="s">useBooking(slug)</text><text x="870" y="308" text-anchor="middle" class="s">reads it back</text>
+      <path d="M720 232 V268" class="wire focus"/>
+      <path d="M780 304 H808" class="wire data"/>
+
+      <!-- disk lane -->
+      <rect x="660" y="372" width="120" height="46" rx="10" class="box plat"/><text x="720" y="400" text-anchor="middle" class="s">persist writes</text>
+      <path d="M720 338 V370" class="wire data"/>
+      <text x="300" y="400" text-anchor="middle" class="s">nothing is saved until step 5</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 7.1.</b> Flow 1. The first four steps only <em>read</em>. The single write happens in step 5, inside one action, and is followed by a <code>replace</code> navigation so the payment screen drops out of history.</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Step</th><th>Screen and address</th><th>Reads</th><th>Changes</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><code>Home</code> at <code>#/</code></td><td>Its own <code>query</code> state</td><td>Navigates to <code>/pitches?q=ankawa</code>. Text is trimmed and capped at 60 characters first.</td></tr>
+        <tr><td>2</td><td><code>Pitches</code> at <code>#/pitches?q=…</code></td><td>Query string, the <code>PITCHES</code> array</td><td>Filters live in the URL (Lecture 4). Tapping a card follows its <code>&lt;Link&gt;</code>.</td></tr>
+        <tr><td>3</td><td><code>PitchDetail</code> at <code>#/pitch/akkad</code></td><td><code>pitchId</code>, bookings, <code>now</code></td><td>Local <code>dateKey</code> and <code>hour</code>. Book Now calls <code>navigate('/book/akkad/…/19')</code>.</td></tr>
+        <tr><td>4</td><td><code>Review</code> at <code>#/book/akkad/2026-11-22/19</code></td><td>All three params, checked; bookings; <code>now</code></td><td>Local <code>method</code>, <code>choosing</code>. Pay calls <code>pay()</code>.</td></tr>
+        <tr><td>5</td><td><code>Review</code>, paying</td><td>–</td><td><code>createBooking()</code> writes the store; <code>persist</code> writes localStorage.</td></tr>
+        <tr><td>6</td><td><code>Confirmation</code> at <code>#/booking/TP-…</code></td><td><code>slug</code>, the new booking</td><td>Nothing. Offers "Set Up Match Lineup", which starts flow 2.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="note">
+    <span class="who">Notice what is not passed along</span>
+    No screen hands the next one a booking object. Each step is reconstructed from the address plus the store. That is why the review address can be bookmarked, and why the confirmation survives a reload.
+  </aside>
+
+  <!-- ============================================================ 7.2 -->
+  <h2><span class="sec">7.2</span>The pay button under a microscope</h2>
+
+  <p>Step 5 is the most carefully engineered moment in the app, because it is where real systems lose money: double taps, slow networks and stale screens. Here is the whole handler:</p>
+
+<figure class="code"><figcaption><span class="path">src/pages/Review.tsx</span><span>lines 44, 59–73</span></figcaption><pre>if (<mark>!paying &amp;&amp;</mark> (state !== 'available' || !isBookableDate(dateKey, now))) {
+  … return the "Slot not available" screen …
+}
+
+const pay = () =&gt; {
+  <mark>if (paying) return;</mark> <i>// one charge per press, however fast the taps</i>
+  setPaying(true);
+  setError(null);
+  timer.current = window.setTimeout(() =&gt; {
+    timer.current = null;
+    const result = createBooking(pitch.id, dateKey, hour, method);
+    if (result.ok) {
+      navigate(`/booking/${bookingSlug(result.id)}`, { <mark>replace: true</mark> });
+    } else {
+      setPaying(false);
+      setError(result.reason);           <i>// shown in a role="alert" box</i>
+    }
+  }, 1300);                               <i>// stands in for a payment provider</i>
+};</pre></figure>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 300" role="img" aria-labelledby="f72t">
+      <title id="f72t">Timeline of the pay step. At 0 ms the tap sets paying to true, locking the button. Further taps are ignored. At 1300 ms createBooking re-checks the slot. On success the store now says the slot is yours, Review re-renders but the paying guard stops it showing slot not available, and it navigates with replace. On failure paying is reset and the reason is shown.</title>
+      <line x1="40" y1="70" x2="920" y2="70" class="rule"/>
+      <text x="40" y="44" class="s">0 ms</text>
+      <text x="600" y="44" class="s">1,300 ms</text>
+      <circle cx="60" cy="70" r="8" class="dot"/>
+      <circle cx="600" cy="70" r="8" class="dot"/>
+
+      <rect x="30" y="96" width="220" height="80" rx="10" class="box focus"/>
+      <text x="46" y="122" class="h">tap Pay</text>
+      <text x="46" y="144" class="m">setPaying(true)</text>
+      <text x="46" y="164" class="s">button disabled, spinner, aria-busy</text>
+
+      <rect x="290" y="96" width="220" height="80" rx="10" class="box ghost"/>
+      <text x="306" y="122" class="h t-mute">more taps</text>
+      <text x="306" y="144" class="m">if (paying) return;</text>
+      <text x="306" y="164" class="s">ignored, no second timer</text>
+
+      <rect x="560" y="96" width="200" height="80" rx="10" class="box data"/>
+      <text x="576" y="122" class="h">createBooking</text>
+      <text x="576" y="144" class="s">re-checks pitch, date, hour,</text>
+      <text x="576" y="162" class="s">method and slotState</text>
+
+      <rect x="790" y="96" width="160" height="80" rx="10" class="box"/>
+      <text x="806" y="122" class="h">ok → navigate</text>
+      <text x="806" y="144" class="s">to the confirmation,</text>
+      <text x="806" y="162" class="s">replacing Review</text>
+
+      <rect x="560" y="206" width="200" height="80" rx="10" class="box" style="stroke:var(--danger);fill:rgb(255 123 134 / .08)"/>
+      <text x="576" y="232" class="h" style="fill:var(--danger)">not ok</text>
+      <text x="576" y="254" class="m">setPaying(false)</text>
+      <text x="576" y="274" class="s">show the reason in an alert</text>
+
+      <rect x="790" y="206" width="160" height="80" rx="10" class="box ghost"/>
+      <text x="806" y="232" class="h">meanwhile</text>
+      <text x="806" y="254" class="s">store now says 'yours';</text>
+      <text x="806" y="272" class="s">!paying guard holds</text>
+
+      <path d="M60 78 V94" class="wire focus"/>
+      <path d="M760 136 H788" class="wire"/>
+      <path d="M660 176 V204" class="wire"/>
+      <path d="M870 176 V204" class="wire mute dash"/>
+    </svg>
+    </div>
+    <figcaption><b>Figure 7.2.</b> The pay step. The 1.3 second delay stands in for a call to a payment provider. Three guards make it safe: the early return blocks double charges, the re-check blocks stale slots, and the <code>!paying</code> condition prevents a confusing flash.</figcaption>
+  </figure>
+
+  <h3>The guard that prevents a flash</h3>
+  <p>The <code>!paying &amp;&amp;</code> at the top is easy to miss and instructive once you see why it is there. The moment <code>createBooking</code> succeeds, the store contains the new booking. <code>Review</code> subscribes to bookings, so it re-renders, and <code>slotState</code> now returns <code>'yours'</code>. Without the guard, the screen would briefly show "Slot not available: You already booked this hour" in the instant before navigation completes. Because <code>paying</code> is never reset on success, the guard keeps the normal review screen up until the confirmation replaces it.</p>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>When an action changes the very data a screen is displaying, think about the frame <em>between</em> the change and the navigation. Subscriptions are immediate; navigation is a separate update.</p>
+  </div>
+
+  <aside class="note">
+    <span class="who">A real payment would differ</span>
+    With a real provider, the "create booking" step would happen on a server, inside a transaction, after the payment is confirmed. The client-side checks here mirror what that server would do; they do not replace it.
+  </aside>
+
+  <!-- ============================================================ 7.3 -->
+  <h2><span class="sec">7.3</span>Flow 2: build the team and share it</h2>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 980 470" role="img" aria-labelledby="f73t">
+      <title id="f73t">Flow 2 as a swimlane diagram: from Confirmation to Lineup with three of five confirmed, to Invite where the user invites a defender and a midfielder, then the simulator accepts each after a few seconds and a toast announces it, then the lineup is complete and the user opens the read-only spectator view.</title>
+      <rect x="10" y="40" width="960" height="78" rx="10" class="box plat" style="fill:rgb(111 168 255 / .05)"/>
+      <rect x="10" y="126" width="960" height="112" rx="10" class="box" style="fill:rgb(241 239 230 / .025)"/>
+      <rect x="10" y="246" width="960" height="96" rx="10" class="box data" style="fill:rgb(52 199 123 / .05)"/>
+      <rect x="10" y="350" width="960" height="96" rx="10" class="box lib" style="fill:rgb(245 192 74 / .04)"/>
+      <text x="22" y="84" class="h t-sky">User</text>
+      <text x="22" y="186" class="h">Screen</text>
+      <text x="22" y="299" class="h t-turf">Store</text>
+      <text x="22" y="394" class="h t-amber">Simulator</text>
+      <text x="22" y="414" class="s">in AppShell</text>
+
+      <text x="160" y="72" text-anchor="middle" class="s">Set Up Match</text><text x="160" y="90" text-anchor="middle" class="s">Lineup</text>
+      <text x="300" y="72" text-anchor="middle" class="s">sees 3/5 and two</text><text x="300" y="90" text-anchor="middle" class="s">open spots</text>
+      <text x="440" y="72" text-anchor="middle" class="s">Invite Hawre (DEF)</text><text x="440" y="90" text-anchor="middle" class="s">Invite Soran (MID)</text>
+      <text x="580" y="72" text-anchor="middle" class="s">toasts: "Hawre</text><text x="580" y="90" text-anchor="middle" class="s">accepted your invite"</text>
+      <text x="720" y="72" text-anchor="middle" class="s">"Every invitation</text><text x="720" y="90" text-anchor="middle" class="s">was accepted"</text>
+      <text x="870" y="72" text-anchor="middle" class="s">shares the</text><text x="870" y="90" text-anchor="middle" class="s">spectator page</text>
+
+      <rect x="100" y="140" width="120" height="84" rx="10" class="box"/><text x="160" y="170" text-anchor="middle" class="h">Confirmation</text><text x="160" y="194" text-anchor="middle" class="m">/booking/…</text>
+      <rect x="240" y="140" width="120" height="84" rx="10" class="box"/><text x="300" y="170" text-anchor="middle" class="h">Lineup</text><text x="300" y="194" text-anchor="middle" class="m">/lineup/…</text>
+      <rect x="380" y="140" width="120" height="84" rx="10" class="box focus"/><text x="440" y="170" text-anchor="middle" class="h">Invite</text><text x="440" y="194" text-anchor="middle" class="m">/invite/…</text>
+      <rect x="520" y="140" width="120" height="84" rx="10" class="box ghost"/><text x="580" y="170" text-anchor="middle" class="h">any screen</text><text x="580" y="194" text-anchor="middle" class="s">replies arrive</text>
+      <rect x="660" y="140" width="120" height="84" rx="10" class="box"/><text x="720" y="170" text-anchor="middle" class="h">Lineup</text><text x="720" y="194" text-anchor="middle" class="s">complete, 5/5</text>
+      <rect x="810" y="140" width="120" height="84" rx="10" class="box"/><text x="870" y="170" text-anchor="middle" class="h">Spectator</text><text x="870" y="194" text-anchor="middle" class="m">/match/…</text>
+      <path d="M220 182 H238" class="wire"/><path d="M360 182 H378" class="wire"/><path d="M500 182 H518" class="wire mute dash"/><path d="M640 182 H658" class="wire mute dash"/><path d="M780 182 H808" class="wire"/>
+
+      <text x="300" y="282" text-anchor="middle" class="s">useBooking(slug)</text><text x="300" y="300" text-anchor="middle" class="s">reads the lineup</text>
+      <rect x="380" y="262" width="120" height="66" rx="10" class="box focus"/><text x="440" y="290" text-anchor="middle" class="m t-bib">invite() ×2</text><text x="440" y="312" text-anchor="middle" class="s">open → invited</text>
+      <rect x="520" y="262" width="120" height="66" rx="10" class="box data"/><text x="580" y="290" text-anchor="middle" class="m t-turf">acceptInvite()</text><text x="580" y="312" text-anchor="middle" class="s">invited → confirmed</text>
+      <text x="720" y="282" text-anchor="middle" class="s">isComplete(b)</text><text x="720" y="300" text-anchor="middle" class="s">is now true</text>
+      <text x="870" y="282" text-anchor="middle" class="s">reads, hides</text><text x="870" y="300" text-anchor="middle" class="s">pending invites</text>
+      <path d="M440 224 V260" class="wire focus"/>
+
+      <rect x="380" y="366" width="260" height="64" rx="10" class="box lib"/>
+      <text x="396" y="392" class="m">useEffect sees invited slots</text>
+      <text x="396" y="414" class="s">sets a 2.6–4.8 s timer per player</text>
+      <path d="M440 328 V364" class="wire data"/>
+      <path d="M600 366 V330" class="wire data"/>
+      <text x="740" y="404" class="s">announce() → toast, read aloud</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 7.3.</b> Flow 2. The invites are written by the user; the acceptances are written by the simulator, which lives in the always-mounted shell. That is why the "accepted" toast can arrive while you are on any screen.</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Step</th><th>Screen</th><th>Reads</th><th>Changes</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><code>Confirmation</code></td><td>The booking</td><td>Links to <code>/lineup/TP-…</code>.</td></tr>
+        <tr><td>2</td><td><code>Lineup</code></td><td>Booking, <code>now</code></td><td>Draws the 1-1-2-1 formation. Open spots link to Invite while the match is upcoming and incomplete.</td></tr>
+        <tr><td>3</td><td><code>Invite</code></td><td>Booking, <code>PLAYERS</code>, local search</td><td><code>invite()</code> or <code>cancelInvite()</code> per row; <code>announce()</code> confirms.</td></tr>
+        <tr><td>4</td><td>(shell)</td><td>Bookings with invited slots</td><td>The simulator calls <code>acceptInvite()</code> after each player's delay.</td></tr>
+        <tr><td>5</td><td><code>Lineup</code></td><td>Booking</td><td>Shows "Lineup complete" and offers the spectator page.</td></tr>
+        <tr><td>6</td><td><code>Spectator</code></td><td>Booking</td><td>Nothing; read-only.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>What the invite screen decides</h3>
+  <p>Each player row has one of four states, derived from the booking every render:</p>
+
+<figure class="code"><figcaption><span class="path">src/pages/Invite.tsx</span><span>lines 22–29</span></figcaption><pre>type RowState = 'invite' | 'invited' | 'in' | 'filled';
+
+function rowState(booking: Booking, player: Player): RowState {
+  const slot = booking.lineup.find((s) =&gt; s.playerId === player.id);
+  if (slot?.status === 'invited') return 'invited';      <i>// button withdraws the invite</i>
+  if (slot?.status === 'confirmed') return 'in';         <i>// disabled, "In lineup"</i>
+  return booking.lineup.some((s) =&gt; s.status === 'open' &amp;&amp; <mark>s.position === player.position</mark>)
+    ? 'invite'                                         <i>// orange "Invite" button</i>
+    : 'filled';                                        <i>// disabled, "Spot filled"</i>
+}</pre></figure>
+
+  <p>The screen also <em>ranks</em> players: anyone who plays a position you still need comes first, then by distance. The ranking is wrapped in <code>useMemo</code>, keyed on a string such as <code>"DEF,MID"</code> rather than on the array of positions. Why a string? A new array is created on every render, so as a dependency it would look "changed" every time and the memo would never help. Two strings with the same characters compare equal.</p>
+
+  <h3>The spectator view hides private information</h3>
+  <p>The spectator page is the shareable, read-only view of the match. One line protects the organiser's privacy:</p>
+
+<figure class="code"><figcaption><span class="path">src/pages/Spectator.tsx</span><span>lines 19–22</span></figcaption><pre><i>// Pending invites are private to the organiser, so spectators see those spots as open.</i>
+const publicLineup = booking.lineup.map((slot) =&gt;
+  slot.status === 'confirmed' ? slot : { ...slot, playerId: null, status: 'open' as const, invitedAt: null },
+);</pre></figure>
+
+  <p>The same <code>FormationPitch</code> component draws both views. The organiser's view passes <code>inviteTo</code>, which turns open spots into links. The spectator view leaves it out, so the same spots are plain drawings. One component, two behaviours, chosen by a prop.</p>
+
+  <!-- ============================================================ 7.4 -->
+  <h2><span class="sec">7.4</span>Any screen can be the first screen</h2>
+
+  <p>Here is a test you can run on any single-page app: open a screen in the middle of a flow, then reload. In many apps the screen breaks, because it expected data handed over by the previous screen. In Topane every screen survives, because of the principle from Lecture 1: each screen recomputes everything from the URL, the store and the clock.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 220" role="img" aria-labelledby="f74t">
+      <title id="f74t">Every screen is a function of three inputs: the URL from the router, the store rehydrated from localStorage, and the current time from useNow. Nothing is required from the previous screen, so any screen can be opened directly.</title>
+      <rect x="20" y="20" width="230" height="52" rx="10" class="box plat"/><text x="38" y="52">URL <tspan class="s">useParams, search params</tspan></text>
+      <rect x="20" y="84" width="230" height="52" rx="10" class="box data"/><text x="38" y="116">Store <tspan class="s">rehydrated from disk</tspan></text>
+      <rect x="20" y="148" width="230" height="52" rx="10" class="box"/><text x="38" y="180">Clock <tspan class="s">useNow()</tspan></text>
+      <rect x="380" y="60" width="200" height="100" rx="14" class="box focus"/>
+      <text x="480" y="104" text-anchor="middle" class="c">any screen</text>
+      <text x="480" y="132" text-anchor="middle" class="s">validate, then render</text>
+      <path d="M250 46 C320 46 320 90 378 96" class="wire"/>
+      <path d="M250 110 H378" class="wire"/>
+      <path d="M250 174 C320 174 320 130 378 124" class="wire"/>
+      <rect x="700" y="60" width="240" height="100" rx="14" class="box ghost"/>
+      <text x="716" y="92" class="h t-mute">the previous screen</text>
+      <text x="716" y="116" class="s">not needed. Navigation state</text>
+      <text x="716" y="136" class="s">is only ever a hint, checked</text>
+      <path d="M700 110 H582" class="wire mute dash"/>
+    </svg>
+    </div>
+    <figcaption><b>Figure 7.4.</b> The three inputs to every screen. The dashed arrow is optional: the one piece of navigation state in the app, the date carried by Review's "Change" link, is used only if valid and ignored otherwise.</figcaption>
+  </figure>
+
+  <p>This is the payoff of the decisions in Lectures 4 to 6: URLs that carry identity, a store that persists and validates, and pure functions of time. No single decision achieves it; together they make reload, deep links and the back button work everywhere for free.</p>
+
+  <!-- ============================================================ 7.5 -->
+  <h2><span class="sec">7.5</span>The other four tabs</h2>
+
+  <p>The tabs outside the two flows reuse the same pieces. Recognising the reuse is a good test of whether the architecture has sunk in.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Tab</th><th>What it does</th><th>What it reuses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Matches</strong></td><td>Lists bookings under Upcoming or Past, each with a five-segment squad meter.</td><td><code>sortByKickoff</code>, <code>isUpcoming</code>, <code>isComplete</code>; the sliding tab marker uses Motion's <code>layoutId</code> (Lecture 9).</td></tr>
+        <tr><td><strong>Map</strong></td><td>A schematic SVG map of Erbil's ring roads with a price pin per pitch.</td><td><code>PITCHES[].map</code> coordinates; <code>PitchCard</code> for the selected pin. The selection is local state.</td></tr>
+        <tr><td><strong>Players</strong></td><td>Nearby players with an "Invite to …" button for your soonest match that needs their position.</td><td>The store's <code>invite</code> action and the same open-slot rule as the Invite screen.</td></tr>
+        <tr><td><strong>Account</strong></td><td>Your profile, three stats, the reduce-motion switch and a confirmed reset.</td><td><code>setMotion</code>, <code>reset</code>, <code>announce</code>. The stats are derived from bookings, never stored.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="try">
+    <span class="label">Try it yourself</span>
+    <p>Walk through flow 1 in the app and stop on the review screen. Copy the address, open a new tab and paste it: the same review appears. Now complete flow 2 up to the moment you invite a player, then immediately switch to the Account tab. Watch for the "accepted" toast arriving there, and explain to yourself which component produced it.</p>
+  </div>
+
+  <!-- ============================================================ recall -->
+  <section class="recall" aria-labelledby="recall-h">
+    <h2 id="recall-h"><span class="sec">Before the next lecture</span>Check your understanding</h2>
+
+    <details><summary>In flow 1, at which step is anything first written, and by which function?</summary>
+      <div><p>Step 5, after the user presses Pay and the 1.3 second timer fires. <code>createBooking</code> in the store writes the booking with <code>set()</code>, and the persist middleware then saves it to localStorage. Steps 1 to 4 only read.</p></div></details>
+
+    <details><summary>Name the three guards in the pay step and the failure each prevents.</summary>
+      <div><p><code>if (paying) return</code> prevents double charges from repeated taps. The re-check inside <code>createBooking</code> prevents booking a slot that became unavailable while the user waited. The <code>!paying</code> condition on the "not available" screen prevents a flash of "you already booked this" between the store update and the navigation.</p></div></details>
+
+    <details><summary>Why can the "accepted your invite" toast appear while you are on the Account tab?</summary>
+      <div><p>The simulator is a hook inside <code>AppShell</code>, which is the layout route and stays mounted on every screen. Its timers fire regardless of the current page, and <code>announce()</code> pushes to the toast store that AppShell renders.</p></div></details>
+
+    <details><summary>Why is <code>Invite</code>'s ranking memoised on a string like "DEF,MID" rather than on the positions array?</summary>
+      <div><p><code>openPositions(booking)</code> returns a new array on every render, so as a dependency it would always look changed and the memo would recompute every time. Joining it into a string gives a value that compares equal when the content is the same.</p></div></details>
+
+    <details><summary>How does the spectator page avoid revealing who has been invited but not yet replied?</summary>
+      <div><p>It maps every slot that is not confirmed to an open slot with no player before passing the lineup to <code>FormationPitch</code>, and it omits <code>inviteTo</code>, so open spots are not links.</p></div></details>
+  </section>
+
+  <nav class="next-prev" aria-label="Lecture navigation">
+    <a href="../06-the-domain-data-and-time/index.html"><span class="dir">Previous lecture</span><span class="ttl">6. The domain: data and time</span></a>
+    <a class="next" href="../08-styling-and-the-design-system/index.html"><span class="dir">Next lecture</span><span class="ttl">8. Styling and the design system</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+</body>
+</html>

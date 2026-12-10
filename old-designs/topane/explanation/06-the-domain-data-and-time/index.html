@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. The domain: data and time · Topane architecture</title>
+<meta name="description" content="Topane's domain model: pitches, players, bookings and lineup slots; types as rules; how dates and hours are represented; how slot availability is decided; and why the fake availability is deterministic.">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .grid-wrap { overflow-x: auto; }
+  table.slots { width: auto; min-width: 640px; border-collapse: separate; border-spacing: 4px; font-size: 13px; }
+  table.slots th { border: 0; padding: 4px 6px; color: var(--mute); font-weight: 600; text-align: center; font-size: 12.5px; }
+  table.slots th.row { text-align: right; padding-right: 10px; white-space: nowrap; }
+  table.slots td { border: 1.6px solid var(--line); border-radius: 9px; padding: 6px 4px; text-align: center; min-width: 86px; color: var(--chalk); line-height: 1.25; }
+  table.slots td small { display: block; font-family: var(--mono); font-size: 11px; color: var(--mute); }
+  table.slots td.available { border-color: rgb(52 199 123 / .7); background: rgb(52 199 123 / .1); }
+  table.slots td.booked { border-color: var(--line); color: var(--mute); background-image: linear-gradient(to top right, transparent calc(50% - .5px), var(--line) calc(50% - .5px), var(--line) calc(50% + .5px), transparent calc(50% + .5px)); }
+  table.slots td.passed { border-style: dashed; color: var(--mute); }
+  .grid-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--chalk-2); font-size: 13.5px; }
+  .grid-legend span::before { content: ''; display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; border: 1.6px solid var(--line); }
+  .grid-legend .a::before { border-color: var(--turf); background: rgb(52 199 123 / .15); }
+  .grid-legend .p::before { border-style: dashed; border-color: var(--mute); }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-start" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-bib" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b35"/></marker>
+    <marker id="ar-turf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34c77b"/></marker>
+    <marker id="ar-sky" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6fa8ff"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="../index.html">Topane<span>.</span></a>
+    <span class="where">Lecture 6 of 11: The domain: data and time</span>
+    <nav aria-label="Lecture">
+      <a href="../05-state-and-persistence/index.html">Previous</a>
+      <a href="../index.html">Contents</a>
+      <a href="../07-the-two-task-flows/index.html">Next</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <div class="lecture-head">
+    <div class="shirt" aria-hidden="true">06</div>
+    <h1>The domain: data and time</h1>
+    <p class="lede">Strip away React, the router and the 3D scene, and what is left is the <em>domain</em>: the things Topane is about and the rules they obey. Today we study the data model, how types encode rules, why dates are stored as plain strings, how a slot's availability is decided, and a neat trick for making fake data behave like real data.</p>
+  </div>
+
+  <ol class="strip" aria-label="All lectures">
+    <li><a href="../01-the-big-picture/index.html" title="The big picture">1</a></li>
+    <li><a href="../02-build-and-tooling/index.html" title="Build and tooling">2</a></li>
+    <li><a href="../03-react-and-components/index.html" title="React and components">3</a></li>
+    <li><a href="../04-routing-and-the-app-shell/index.html" title="Routing and the app shell">4</a></li>
+    <li><a href="../05-state-and-persistence/index.html" title="State and persistence">5</a></li>
+    <li><a href="../06-the-domain-data-and-time/index.html" aria-current="page" title="The domain: data and time">6</a></li>
+    <li><a href="../07-the-two-task-flows/index.html" title="The two task flows">7</a></li>
+    <li><a href="../08-styling-and-the-design-system/index.html" title="Styling and the design system">8</a></li>
+    <li><a href="../09-motion-and-scroll/index.html" title="Motion and scroll">9</a></li>
+    <li><a href="../10-the-3d-scene/index.html" title="The 3D scene">10</a></li>
+    <li><a href="../11-quality-security-access-tests/index.html" title="Quality: security, access, tests">11</a></li>
+  </ol>
+
+  <!-- ============================================================ 6.1 -->
+  <h2><span class="sec">6.1</span>The nouns of the domain</h2>
+
+  <p>A good way into any system is to list its nouns. In Topane they are: a <strong>pitch</strong> you can book, a <strong>player</strong> you can invite, a <strong>booking</strong> of one pitch for one hour, the <strong>lineup slots</strong> inside a booking, the <strong>opponents</strong> on the other team, and a <strong>payment method</strong>. Each is a TypeScript type, and the arrows between them are the relationships:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 470" role="img" aria-labelledby="f61t">
+      <title id="f61t">Entity diagram. A Booking refers to one Pitch by pitchId and contains exactly five LineupSlots. Each slot refers to at most one Player by playerId. Opponents are not stored; they are chosen from the booking id by opponentsFor. A payment method is one of two strings.</title>
+
+      <rect x="20" y="30" width="250" height="300" rx="14" class="box"/>
+      <text x="40" y="60" class="c">Pitch</text>
+      <text x="40" y="84" class="s">data.ts · 8 of them, read-only</text>
+      <g class="m"><text x="40" y="114" class="m">id: 'safeen'</text><text x="40" y="136" class="m">name, area, address</text><text x="40" y="158" class="m">format: '5-a-side' | '7-a-side'</text><text x="40" y="180" class="m">surface</text><text x="40" y="202" class="m">pricePerHour: 25000</text><text x="40" y="224" class="m">rating, reviews</text><text x="40" y="246" class="m">distanceKm</text><text x="40" y="268" class="m">amenities: Amenity[]</text><text x="40" y="290" class="m">map: { x, y }</text><text x="40" y="312" class="m">hue</text></g>
+
+      <rect x="350" y="30" width="270" height="250" rx="14" class="box data"/>
+      <text x="370" y="60" class="c">Booking</text>
+      <text x="370" y="84" class="s">store.ts · created by you, saved</text>
+      <text x="370" y="114" class="m">id: 'TP-291026 074'</text>
+      <text x="370" y="136" class="m t-bib">pitchId: string</text>
+      <text x="370" y="158" class="m">dateKey: '2026-10-29'</text>
+      <text x="370" y="180" class="m">hour: 19</text>
+      <text x="370" y="202" class="m">total: number</text>
+      <text x="370" y="224" class="m">method: PaymentMethod</text>
+      <text x="370" y="246" class="m">createdAt: number</text>
+      <text x="370" y="268" class="m t-bib">lineup: LineupSlot[5]</text>
+
+      <rect x="350" y="320" width="270" height="140" rx="14" class="box data"/>
+      <text x="370" y="350" class="c">LineupSlot</text>
+      <text x="370" y="376" class="m">key: 'GK'|'DEF'|'MID1'|'MID2'|'FWD'</text>
+      <text x="370" y="398" class="m">position: Position</text>
+      <text x="370" y="420" class="m t-bib">playerId: string | null</text>
+      <text x="370" y="442" class="m">status, invitedAt</text>
+
+      <rect x="700" y="250" width="240" height="210" rx="14" class="box"/>
+      <text x="720" y="280" class="c">Player</text>
+      <text x="720" y="304" class="s">data.ts · you, 2 regulars, 12 nearby</text>
+      <text x="720" y="334" class="m">id: 'hawre'</text>
+      <text x="720" y="356" class="m">name</text>
+      <text x="720" y="378" class="m">position: 'DEF'</text>
+      <text x="720" y="400" class="m">rating, played</text>
+      <text x="720" y="422" class="m">distanceKm</text>
+      <text x="720" y="444" class="m">recent: boolean</text>
+
+      <rect x="700" y="30" width="240" height="150" rx="14" class="box ghost"/>
+      <text x="720" y="60" class="c">Opponent</text>
+      <text x="720" y="84" class="s">data.ts · never stored</text>
+      <text x="720" y="114" class="m">opponentsFor(booking.id)</text>
+      <text x="720" y="140" class="s">picks five from a separate pool,</text>
+      <text x="720" y="160" class="s">the same five every time</text>
+
+      <path d="M350 132 H272" class="wire focus"/>
+      <text x="311" y="122" text-anchor="middle" class="s">1</text>
+      <path d="M485 280 V318" class="wire focus"/>
+      <text x="498" y="304" class="s">exactly 5</text>
+      <path d="M620 416 C660 416 660 380 698 380" class="wire focus"/>
+      <text x="660" y="440" text-anchor="middle" class="s">0 or 1</text>
+      <path d="M620 110 H698" class="wire mute dash"/>
+      <text x="659" y="100" text-anchor="middle" class="s">seeds</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 6.1.</b> The domain model. Green types are state (they live in the store and change); chalk types are fixed sample data in <code>data.ts</code>. Orange fields are references: a booking stores a pitch's <em>id</em>, not a copy of the pitch.</figcaption>
+  </figure>
+
+  <h3>Store references, not copies</h3>
+  <p>A booking stores <code>pitchId: 'safeen'</code>, not the whole pitch object. Whenever a screen needs the pitch's name or address, it looks it up with <code>getPitch(booking.pitchId)</code>. If the sample data changes a venue's address, every existing booking shows the new one. This is the same <dfn>normalisation</dfn> idea you met in database design: each fact lives in one place, and other records point at it.</p>
+
+  <p>The one deliberate exception is <code>total</code>. A real system must remember the price you <em>paid</em>, even if the venue later raises its rates, so the price is copied onto the booking at the moment of creation. (When reading saved data, Topane recomputes it anyway, because in this demo prices never change and the saved value cannot be trusted: Lecture 5.)</p>
+
+  <!-- ============================================================ 6.2 -->
+  <h2><span class="sec">6.2</span>Sample data as code</h2>
+
+  <p>Without a database, the venues and players are written straight into <code>lib/data.ts</code> as read-only arrays, with small lookup functions:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/data.ts</span><span>lines 34, 157–159, 254–259</span></figcaption><pre>export const PITCHES: <mark>readonly</mark> Pitch[] = [ { id: 'safeen', … }, { id: 'akkad', … }, … ];
+
+export function getPitch(id: string | undefined): <mark>Pitch | undefined</mark> {
+  return PITCHES.find((p) =&gt; p.id === id);
+}
+
+const ALL_PLAYERS: readonly Player[] = [ME, ...REGULARS, ...PLAYERS];
+
+export function getPlayer(id: string | null | undefined): Player | undefined {
+  if (!id) return undefined;
+  return ALL_PLAYERS.find((p) =&gt; p.id === id);
+}</pre></figure>
+
+  <p>Notice the return type. <code>getPitch</code> does not throw for an unknown id; it returns <code>undefined</code>, and the compiler forces every caller to handle that case. That one design choice turns a lookup into a validator. You have now seen it used three ways: by pages checking URL parameters (Lecture 4), by <code>sanitizeBooking</code> checking saved data (Lecture 5), and by <code>createBooking</code> checking its arguments.</p>
+
+  <aside class="note">
+    <span class="who">Why opponents are a separate list</span>
+    The comment in <code>data.ts</code> gives the reason: opponents are kept apart from the friends list "so nobody can be invited onto both teams". Separating the data makes an invalid state impossible rather than merely checked.
+  </aside>
+
+  <h3>The player groups</h3>
+  <ul>
+    <li><code>ME</code>: you, a forward. Always in your own lineup.</li>
+    <li><code>REGULARS</code>: two friends, a keeper and a midfielder, who are "already in" on every new booking.</li>
+    <li><code>PLAYERS</code>: twelve nearby players you can invite: four defenders, four midfielders, two keepers and two forwards. Three of them have <code>recent: true</code> and appear under "Recent squad mates".</li>
+    <li><code>OPPONENTS</code>: nine away players. Never invitable.</li>
+  </ul>
+
+  <!-- ============================================================ 6.3 -->
+  <h2><span class="sec">6.3</span>Types as rules</h2>
+
+  <p>Much of the domain's rulebook is not written as <code>if</code> statements at all. It is written as types, and the compiler enforces it everywhere at once.</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/data.ts and src/lib/store.ts</span><span>selected lines</span></figcaption><pre>export type Position = <mark>'GK' | 'DEF' | 'MID' | 'FWD'</mark>;          <i>// four positions, no others</i>
+export type SlotKey = 'GK' | 'DEF' | 'MID1' | 'MID2' | 'FWD';   <i>// five slots: two share MID</i>
+export type SlotStatus = 'open' | 'invited' | 'confirmed';      <i>// the state machine's states</i>
+export type PaymentMethod = 'FastPay' | 'Cash at venue';
+
+export const POSITION_LABEL: <mark>Record&lt;Position, string&gt;</mark> = {
+  GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forward',
+};</pre></figure>
+
+  <p>These are <dfn>string literal union types</dfn>. A variable of type <code>Position</code> can hold exactly one of four strings. Misspell <code>'GKK'</code> anywhere and the build fails.</p>
+
+  <p><code>Record&lt;Position, string&gt;</code> is a quieter but powerful rule. It says "an object with one entry <em>for every</em> position". If someone later adds <code>'SUB'</code> to <code>Position</code>, every <code>Record&lt;Position, …&gt;</code> in the code becomes a compile error until it is given a <code>SUB</code> entry. The compiler finds every place that needs updating for you.</p>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>Make invalid states unrepresentable. If the type cannot express "a slot with status 'maybe'", no code anywhere can produce one, and no code anywhere has to check for it.</p>
+  </div>
+
+  <!-- ============================================================ 6.4 -->
+  <h2><span class="sec">6.4</span>Time is the hard part</h2>
+
+  <p>Dates are the most bug-prone data in almost every booking system, so it is worth understanding exactly how Topane represents them. A slot is two values:</p>
+  <ul>
+    <li>a <dfn>date key</dfn>, a string like <code>'2026-11-22'</code>, meaning a calendar day <em>in the user's local time</em>;</li>
+    <li>an <dfn>hour</dfn>, a whole number from 14 to 21, the kick-off time.</li>
+  </ul>
+
+  <h3>Why not a JavaScript <code>Date</code>, or an ISO timestamp?</h3>
+  <p>A <code>Date</code> is an exact instant, not a calendar day. The instant <code>2026-11-22T00:00:00Z</code> is 22 November in London but still 21 November in New York. Store bookings as instants and a user who travels, or a server in another time zone, sees them move to a different day. A date key has no time zone: "22 November" means 22 November wherever you are. It is also a plain string, so it is safe to put in a URL, easy to compare, and survives <code>JSON.stringify</code> unchanged.</p>
+
+  <h3>Parsing strictly</h3>
+  <p>A date key arriving from a URL or storage must be checked. The obvious check, a regular expression, is not enough: <code>2026-02-30</code> has the right shape. So <code>parseDateKey</code> builds a date and then checks that JavaScript did not quietly roll it over:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/time.ts</span><span>lines 19–30</span></figcaption><pre><i>/** Parses a date key strictly. Returns null for anything that is not a real calendar day. */</i>
+export function parseDateKey(key: string | undefined): Date | null {
+  if (!key) return null;
+  const match = DATE_KEY.exec(key);                         <i>// /^(\d{4})-(\d{2})-(\d{2})$/</i>
+  if (!match) return null;
+  const y = Number(match[1]); const m = Number(match[2]); const d = Number(match[3]);
+  const date = new Date(y, m - 1, d);                       <i>// 30 Feb becomes 2 Mar …</i>
+  <mark>if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null;</mark>
+  return date;                                              <i>// … so the round trip fails</i>
+}</pre></figure>
+
+  <p>This "construct, then compare back" technique is called a <dfn>round-trip check</dfn>, and it is the reliable way to validate dates in JavaScript.</p>
+
+  <h3>The booking window and opening hours</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Rule</th><th>In code</th></tr></thead>
+      <tbody>
+        <tr><td>Bookable days are today and the next four</td><td><code>BOOKABLE_DAYS = 5</code>, <code>upcomingDays()</code>, <code>isBookableDate()</code></td></tr>
+        <tr><td>Slots start on the hour from 2 PM to 9 PM</td><td><code>OPEN_HOURS = [14, …, 21]</code>, <code>isOpenHour()</code></td></tr>
+        <tr><td>Every slot lasts one hour, so the venue closes at 10 PM</td><td><code>formatSlot(h)</code> prints <code>h</code> to <code>h + 1</code></td></tr>
+        <tr><td>The hour must be a whole number, no tricks</td><td><code>parseHour</code> requires <code>/^\d{1,2}$/</code>, which rejects <code>1e1</code> and <code>19.5</code></td></tr>
+        <tr><td>A match is "upcoming" until its hour ends</td><td><code>isUpcoming</code>: start + 3,600,000 ms &gt; now</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ============================================================ 6.5 -->
+  <h2><span class="sec">6.5</span>Is this slot free?</h2>
+
+  <p>One function answers the question every booking screen asks. It takes a pitch, a day, an hour, your own bookings and the current time, and returns one of four answers. The <em>order</em> of the checks is part of the rule:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 290" role="img" aria-labelledby="f62t">
+      <title id="f62t">slotState checks in order. Is it in your own bookings? Then yours. Otherwise, has it started? Then passed. Otherwise, does the hash of pitch, date and hour modulo 100 fall below 34? Then booked. Otherwise available.</title>
+      <rect x="20" y="40" width="160" height="80" rx="12" class="box"/>
+      <text x="38" y="68" class="h">slotState(</text>
+      <text x="38" y="90" class="s">pitch, date, hour,</text>
+      <text x="38" y="108" class="s">own, now)</text>
+
+      <path d="M300 30 L380 80 L300 130 L220 80 Z" class="box data"/>
+      <text x="300" y="76" text-anchor="middle" class="s">in own</text>
+      <text x="300" y="92" text-anchor="middle" class="s">bookings?</text>
+      <path d="M520 30 L600 80 L520 130 L440 80 Z" class="box plat"/>
+      <text x="520" y="76" text-anchor="middle" class="s">already</text>
+      <text x="520" y="92" text-anchor="middle" class="s">started?</text>
+      <path d="M740 30 L820 80 L740 130 L660 80 Z" class="box"/>
+      <text x="740" y="76" text-anchor="middle" class="s">hash % 100</text>
+      <text x="740" y="92" text-anchor="middle" class="s">&lt; 34 ?</text>
+
+      <path d="M180 80 H218" class="wire"/>
+      <path d="M380 80 H438" class="wire"/><text x="409" y="72" text-anchor="middle" class="s">no</text>
+      <path d="M600 80 H658" class="wire"/><text x="629" y="72" text-anchor="middle" class="s">no</text>
+      <path d="M820 80 H870 V200" class="wire"/><text x="884" y="140" class="s">no</text>
+
+      <path d="M300 130 V198" class="wire"/><text x="312" y="168" class="s">yes</text>
+      <path d="M520 130 V198" class="wire"/><text x="532" y="168" class="s">yes</text>
+      <path d="M740 130 V198" class="wire"/><text x="752" y="168" class="s">yes</text>
+
+      <rect x="230" y="200" width="140" height="50" rx="25" class="box focus"/><text x="300" y="231" text-anchor="middle" class="h">'yours'</text>
+      <rect x="450" y="200" width="140" height="50" rx="25" class="box ghost"/><text x="520" y="231" text-anchor="middle" class="h t-mute">'passed'</text>
+      <rect x="670" y="200" width="140" height="50" rx="25" class="box"/><text x="740" y="231" text-anchor="middle" class="h t-mute">'booked'</text>
+      <rect x="826" y="200" width="120" height="50" rx="25" class="box data"/><text x="886" y="231" text-anchor="middle" class="h t-turf">'available'</text>
+      <text x="300" y="276" text-anchor="middle" class="s">links to your booking</text>
+      <text x="520" y="276" text-anchor="middle" class="s">"Started"</text>
+      <text x="740" y="276" text-anchor="middle" class="s">struck through</text>
+      <text x="886" y="276" text-anchor="middle" class="s">tappable</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 6.2.</b> The decision order in <code>slotState</code>. "Yours" is checked first so that a slot you booked never shows as "taken by someone else" (the hash might say booked), and so it stays a link to your booking even after it starts.</figcaption>
+  </figure>
+
+<figure class="code"><figcaption><span class="path">src/lib/time.ts</span><span>lines 113–145</span></figcaption><pre><i>/** Roughly a third of sample slots are taken by other people. */</i>
+export function isTakenByOthers(pitchId: string, dateKey: string, hour: number): boolean {
+  return <mark>hashString(`${pitchId}|${dateKey}|${hour}`) % 100 &lt; 34</mark>;
+}
+
+export function slotState(pitchId, dateKey, hour, own, now = new Date()): SlotState {
+  if (own.some((b) =&gt; b.pitchId === pitchId &amp;&amp; b.dateKey === dateKey &amp;&amp; b.hour === hour)) return 'yours';
+  const start = slotStart(dateKey, hour);
+  if (!start || start.getTime() &lt;= now.getTime()) return 'passed';
+  if (isTakenByOthers(pitchId, dateKey, hour)) return 'booked';
+  return 'available';
+}</pre></figure>
+
+  <p>Notice that <code>now</code> is a <em>parameter</em> with a default, not a call to <code>new Date()</code> buried inside. That makes the function pure: the same arguments always give the same answer. The tests rely on this, passing a fixed "now" of 10:00 on 29 October 2026 so that results never depend on when the tests are run.</p>
+
+  <!-- ============================================================ 6.6 -->
+  <h2><span class="sec">6.6</span>Fake data that behaves like real data</h2>
+
+  <p>There are no other customers, yet about a third of the slots should look taken, or the demo would feel empty. The obvious way, <code>Math.random() &lt; 0.34</code>, would be a disaster:</p>
+  <ul>
+    <li>The grid would <strong>flicker</strong>: every re-render would roll new dice.</li>
+    <li>The screens would <strong>disagree</strong>: you could pick a free slot on the pitch screen, and the review screen, rolling again, could say it is taken.</li>
+    <li>It would be <strong>untestable</strong>: no assertion can pin down a random answer.</li>
+  </ul>
+
+  <p>Instead, Topane uses a <dfn>hash function</dfn>. A hash turns any string into a number that looks random but is fully determined by the input. Topane's is FNV-1a, a classic, tiny and fast non-cryptographic hash:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/time.ts</span><span>lines 103–111</span></figcaption><pre><i>/** FNV-1a. Used only to make the sample availability stable between visits. */</i>
+export function hashString(input: string): number {
+  let h = 0x811c9dc5;                         <i>// the FNV offset basis</i>
+  for (let i = 0; i &lt; input.length; i += 1) {
+    h ^= input.charCodeAt(i);                 <i>// mix in one character</i>
+    h = <mark>Math.imul(h, 0x01000193)</mark>;          <i>// multiply by the FNV prime, as 32-bit</i>
+  }
+  return h &gt;&gt;&gt; 0;                              <i>// as an unsigned integer</i>
+}</pre></figure>
+
+  <p>Hash <code>'safeen|2026-11-22|19'</code> and you get the same number today, tomorrow and on every device. So the same slot is always taken, everywhere. The grid below runs this exact function over the next five days. Change the pitch and every pattern changes; return to it and the pattern comes back.</p>
+
+  <figure class="board wide">
+    <div class="widget">
+      <div class="controls">
+        <label for="grid-pitch">Pitch</label>
+        <select id="grid-pitch"></select>
+        <label for="grid-hour" style="margin-left:12px">Pretend the time today is</label>
+        <input id="grid-hour" type="range" min="0" max="23" step="1" style="width:200px">
+        <span id="grid-hour-out" class="pill"></span>
+      </div>
+      <div class="grid-wrap"><table class="slots" id="grid" aria-label="Slot availability"></table></div>
+      <div class="grid-legend"><span class="a">available</span><span class="b">booked (hash % 100 &lt; 34)</span><span class="p">passed (already started)</span></div>
+    </div>
+    <figcaption><b>Figure 6.3.</b> The real availability rule, live. The small number in each cell is <code>hashString('pitch|date|hour') % 100</code>; anything under 34 is "booked". Drag the time slider to watch today's slots turn to "passed" as their hour begins. The "yours" state is not shown, because this page has no bookings.</figcaption>
+  </figure>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>When you need data that looks random but must be consistent, derive it from a hash of its identity, not from a random number generator. Same input, same output: stable screens, agreeing screens, testable code.</p>
+  </div>
+
+  <aside class="note">
+    <span class="who">Seeded randomness elsewhere</span>
+    The same idea appears all over the app: <code>opponentsFor(matchId)</code> picks the away team from a hash of the booking id; the invite simulator's reply delay is a hash of the player id; the 3D turf is painted with a seeded random generator so it looks identical on every visit (Lecture 10).
+  </aside>
+
+  <!-- ============================================================ 6.7 -->
+  <h2><span class="sec">6.7</span>Booking ids</h2>
+
+  <p>A booking id looks like <code>TP-291026 074</code>. It is not a counter and not random. It is computed from the slot itself:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 220" role="img" aria-labelledby="f64t">
+      <title id="f64t">The booking id TP-291026 074: a TP prefix, then day 29, month 10 and year 26 of the match, then a three-digit reference equal to the hash of ref, pitch, date and hour modulo 900 plus 100. In URLs the space becomes a hyphen: TP-291026-074.</title>
+      <g style="font-family:var(--mono)">
+        <text x="250" y="90" style="font-size:44px;font-family:var(--mono)" class="t-mute">TP-</text>
+        <text x="350" y="90" style="font-size:44px;font-family:var(--mono)">29</text>
+        <text x="408" y="90" style="font-size:44px;font-family:var(--mono)">10</text>
+        <text x="466" y="90" style="font-size:44px;font-family:var(--mono)">26</text>
+        <text x="560" y="90" style="font-size:44px;font-family:var(--mono)" class="t-bib">074</text>
+      </g>
+      <path d="M352 106 v8 H400 v-8" class="rule"/><text x="376" y="134" text-anchor="middle" class="s">day</text>
+      <path d="M410 106 v8 H458 v-8" class="rule"/><text x="434" y="134" text-anchor="middle" class="s">month</text>
+      <path d="M468 106 v8 H516 v-8" class="rule"/><text x="492" y="134" text-anchor="middle" class="s">year</text>
+      <path d="M562 106 v8 H636 v-8" class="rule" style="stroke:var(--bib);stroke-opacity:1"/>
+      <text x="600" y="134" text-anchor="middle" class="s t-bib">reference</text>
+      <text x="600" y="156" text-anchor="middle" class="m">hash('ref|pitch|date|hour') % 900 + 100</text>
+      <text x="480" y="200" text-anchor="middle" class="s">in a URL the space becomes a hyphen:  TP-291026-074  (bookingSlug)</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 6.4.</b> Anatomy of a booking id. The date part makes it readable at the venue; the reference distinguishes pitches and hours on the same day.</figcaption>
+  </figure>
+
+  <p>Because the id is a pure function of pitch, date and hour, the same slot always gets the same id. That pays off twice:</p>
+  <ul>
+    <li><strong>Duplicates are easy to catch.</strong> <code>sanitizePersisted</code> drops any second booking with an id it has already seen.</li>
+    <li><strong>The pitch screen can link to your booking without searching for it.</strong> When a slot's state is <code>'yours'</code>, <code>PitchDetail</code> simply computes <code>makeBookingId(pitch.id, dateKey, h)</code> and links to it.</li>
+  </ul>
+  <p>Can two different slots collide? With 900 possible references per day, a clash on the same day is possible in principle. In this demo, where one person books a few slots, it is not a practical concern; in a real system the id would come from the server.</p>
+
+  <!-- ============================================================ 6.8 -->
+  <h2><span class="sec">6.8</span>Formatting for people</h2>
+
+  <p>The last layer of the domain turns values into words. All of it is in <code>time.ts</code>:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Function</th><th>Input</th><th>Output</th></tr></thead>
+      <tbody>
+        <tr><td><code>formatHour</code></td><td><code>19</code></td><td>7:00 PM</td></tr>
+        <tr><td><code>formatSlot</code></td><td><code>19</code></td><td>7:00 PM – 8:00 PM</td></tr>
+        <tr><td><code>longDate</code></td><td><code>'2026-10-29'</code></td><td>Thursday 29 October 2026</td></tr>
+        <tr><td><code>relativeDay</code></td><td>a date key and now</td><td>Today, Tomorrow, or Thu 19 Nov</td></tr>
+        <tr><td><code>formatIQD</code></td><td><code>25000</code></td><td>25,000 IQD</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The formatters use <code>Intl.DateTimeFormat</code> with a fixed <code>'en-GB'</code> locale, created once at module level and reused. Fixing the locale means the demo reads the same on every machine, which matters for screenshots and tests; creating the formatter once matters because constructing an <code>Intl</code> formatter is surprisingly expensive compared with using one.</p>
+
+  <div class="try">
+    <span class="label">Try it yourself</span>
+    <p>Open <code>src/lib/logic.test.ts</code> and find the test "is stable for the same pitch, day and hour". Then, in your head or in a scratch file, replace <code>isTakenByOthers</code> with <code>Math.random() &lt; 0.34</code>. Which existing tests would start failing intermittently, and which screens would visibly misbehave? Writing that answer down is a good exam-style exercise.</p>
+  </div>
+
+  <!-- ============================================================ recall -->
+  <section class="recall" aria-labelledby="recall-h">
+    <h2 id="recall-h"><span class="sec">Before the next lecture</span>Check your understanding</h2>
+
+    <details><summary>Why does a booking store <code>pitchId</code> rather than the whole pitch object?</summary>
+      <div><p>Each fact should live in one place. Screens look the pitch up with <code>getPitch</code>, so if venue data changes, all bookings reflect it, and the saved data stays small. The lookup also doubles as validation: an unknown id returns <code>undefined</code>.</p></div></details>
+
+    <details><summary>What does <code>Record&lt;Position, string&gt;</code> guarantee that <code>{ [key: string]: string }</code> does not?</summary>
+      <div><p>That there is an entry for every position and no others. Adding a new position to the union makes every such record fail to compile until it is updated.</p></div></details>
+
+    <details><summary>Why are slot dates stored as <code>'YYYY-MM-DD'</code> strings instead of timestamps?</summary>
+      <div><p>A timestamp is an instant and lands on different calendar days in different time zones. A date key is a calendar day with no time zone. It is also URL-safe, comparable and survives JSON unchanged.</p></div></details>
+
+    <details><summary>Why is a regular expression not enough to validate a date key?</summary>
+      <div><p><code>2026-02-30</code> matches the pattern but is not a real day. <code>parseDateKey</code> builds a <code>Date</code> and checks that year, month and day come back unchanged; JavaScript rolls 30 February over to March, so the round trip fails.</p></div></details>
+
+    <details><summary>Give three problems with using <code>Math.random()</code> to decide which slots are taken.</summary>
+      <div><p>The grid would change on every render; the pitch screen and the review screen could disagree about the same slot; and tests could not assert a fixed result. A hash of the slot's identity fixes all three.</p></div></details>
+
+    <details><summary>Why does <code>slotState</code> check "yours" before "passed" and "booked"?</summary>
+      <div><p>So a slot you booked is always shown as yours and links to your booking, even if the hash would mark it as taken by others, and even after it has started.</p></div></details>
+  </section>
+
+  <nav class="next-prev" aria-label="Lecture navigation">
+    <a href="../05-state-and-persistence/index.html"><span class="dir">Previous lecture</span><span class="ttl">5. State and persistence</span></a>
+    <a class="next" href="../07-the-two-task-flows/index.html"><span class="dir">Next lecture</span><span class="ttl">7. The two task flows</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+
+<script>
+(function () {
+  // A copy of the rules in src/lib/time.ts and the pitches in src/lib/data.ts.
+  var PITCHES = [
+    ['safeen', 'Safeen Football Yard'], ['akkad', 'Akkad Ankawa Ground'], ['shorsh', 'Shorsh Cage'], ['gulan', 'Gulan Park Fives'],
+    ['bakhtiari', 'Bakhtiari Turf'], ['dreamcity', 'Dream City Arena'], ['havalan', 'Havalan Sports Yard'], ['nishtiman', 'Nishtiman Rooftop Five']
+  ];
+  var OPEN_HOURS = [14, 15, 16, 17, 18, 19, 20, 21];
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function toDateKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function hashString(input) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < input.length; i++) { h ^= input.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return h >>> 0;
+  }
+  function formatHour(h) { var s = h >= 12 ? 'PM' : 'AM'; var x = h % 12 === 0 ? 12 : h % 12; return x + ':00 ' + s; }
+  var WD = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+  var sel = document.getElementById('grid-pitch');
+  PITCHES.forEach(function (p) { var o = document.createElement('option'); o.value = p[0]; o.textContent = p[1]; sel.appendChild(o); });
+  var slider = document.getElementById('grid-hour');
+  var real = new Date();
+  slider.value = String(real.getHours());
+
+  function render() {
+    var pitch = sel.value;
+    var h0 = Number(slider.value);
+    var now = new Date(real.getFullYear(), real.getMonth(), real.getDate(), h0, 0, 0, 0);
+    document.getElementById('grid-hour-out').textContent = formatHour(h0);
+    var days = [];
+    for (var i = 0; i < 5; i++) days.push(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
+    var html = '<thead><tr><th class="row"></th>' + days.map(function (d, i) { return '<th>' + (i === 0 ? 'Today' : WD.format(d).replace(',', '')) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    OPEN_HOURS.forEach(function (h) {
+      html += '<tr><th class="row">' + formatHour(h) + '</th>';
+      days.forEach(function (d) {
+        var key = toDateKey(d);
+        var start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0, 0, 0);
+        var n = hashString(pitch + '|' + key + '|' + h) % 100;
+        var state = start.getTime() <= now.getTime() ? 'passed' : (n < 34 ? 'booked' : 'available');
+        html += '<td class="' + state + '">' + state + '<small>' + n + '</small></td>';
+      });
+      html += '</tr>';
+    });
+    document.getElementById('grid').innerHTML = html + '</tbody>';
+  }
+  sel.addEventListener('change', render);
+  slider.addEventListener('input', render);
+  render();
+})();
+</script>
+</body>
+</html>

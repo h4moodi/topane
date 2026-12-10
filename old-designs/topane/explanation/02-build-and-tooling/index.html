@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Build and tooling · Topane architecture</title>
+<meta name="description" content="Why Topane needs a build step, how Vite serves it in development and bundles it for production, the two build modes, TypeScript's strict settings and deployment.">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-start" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-bib" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b35"/></marker>
+    <marker id="ar-turf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34c77b"/></marker>
+    <marker id="ar-sky" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6fa8ff"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="../index.html">Topane<span>.</span></a>
+    <span class="where">Lecture 2 of 11: Build and tooling</span>
+    <nav aria-label="Lecture">
+      <a href="../01-the-big-picture/index.html">Previous</a>
+      <a href="../index.html">Contents</a>
+      <a href="../03-react-and-components/index.html">Next</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <div class="lecture-head">
+    <div class="shirt" aria-hidden="true">02</div>
+    <h1>Build and tooling</h1>
+    <p class="lede">The code you write is not the code the browser runs. Today we study the machinery in between: why a build step exists, how Vite serves the app while you work and packs it for production, how TypeScript is configured to catch mistakes early, and how the result reaches a host.</p>
+  </div>
+
+  <ol class="strip" aria-label="All lectures">
+    <li><a href="../01-the-big-picture/index.html" title="The big picture">1</a></li>
+    <li><a href="../02-build-and-tooling/index.html" aria-current="page" title="Build and tooling">2</a></li>
+    <li><a href="../03-react-and-components/index.html" title="React and components">3</a></li>
+    <li><a href="../04-routing-and-the-app-shell/index.html" title="Routing and the app shell">4</a></li>
+    <li><a href="../05-state-and-persistence/index.html" title="State and persistence">5</a></li>
+    <li><a href="../06-the-domain-data-and-time/index.html" title="The domain: data and time">6</a></li>
+    <li><a href="../07-the-two-task-flows/index.html" title="The two task flows">7</a></li>
+    <li><a href="../08-styling-and-the-design-system/index.html" title="Styling and the design system">8</a></li>
+    <li><a href="../09-motion-and-scroll/index.html" title="Motion and scroll">9</a></li>
+    <li><a href="../10-the-3d-scene/index.html" title="The 3D scene">10</a></li>
+    <li><a href="../11-quality-security-access-tests/index.html" title="Quality: security, access, tests">11</a></li>
+  </ol>
+
+  <!-- ============================================================ 2.1 -->
+  <h2><span class="sec">2.1</span>Why a build step at all?</h2>
+
+  <p>Open any file in <code>src/pages/</code> and try to imagine handing it straight to a browser. It would fail on the first line. There are four separate reasons:</p>
+
+  <ol>
+    <li><strong>Browsers do not understand TypeScript or JSX.</strong> <code>&lt;PitchCard pitch={p} /&gt;</code> is not JavaScript, and neither is <code>pitch: Pitch</code>. Both have to be compiled away.</li>
+    <li><strong>Imports like <code>'react'</code> mean nothing to a browser.</strong> A browser can import <code>/assets/x.js</code>, a real URL. Something has to turn the bare name <code>'react'</code> into a file inside <code>node_modules</code>.</li>
+    <li><strong>Tailwind's classes do not exist until they are generated.</strong> Writing <code>bg-bib</code> in a component only works if a tool scans your files and writes the matching CSS.</li>
+    <li><strong>Production wants fewer, smaller, cache-friendly files.</strong> Thousands of modules have to be combined into a few chunks, minified, and given content-hashed names so browsers can cache them forever.</li>
+  </ol>
+
+  <p>A <dfn>build tool</dfn> handles all four. Topane uses <strong>Vite</strong>, which plays two quite different roles depending on which command you run.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Command</th><th>What runs</th><th>Output</th></tr></thead>
+      <tbody>
+        <tr><td><code>npm run dev</code></td><td>Vite's development server</td><td>Nothing on disk. Files are compiled in memory when the browser asks for them.</td></tr>
+        <tr><td><code>npm run build</code></td><td><code>tsc --noEmit</code>, then <code>vite build</code></td><td><code>dist/</code>: split files with a strict security policy</td></tr>
+        <tr><td><code>npm run build:single</code></td><td>The same, in "single" mode</td><td><code>dist-single/</code>: one self-contained HTML file</td></tr>
+        <tr><td><code>npm run preview</code></td><td>A static server for <code>dist/</code></td><td>Lets you click through the production build locally</td></tr>
+        <tr><td><code>npm test</code></td><td>Vitest</td><td>Test results (Lecture 11)</td></tr>
+        <tr><td><code>npm run typecheck</code></td><td>TypeScript only</td><td>A list of type errors, or silence</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ============================================================ 2.2 -->
+  <h2><span class="sec">2.2</span>Development: compile on request</h2>
+
+  <p>The old approach, and still the approach of bundlers like webpack, was to bundle the entire app before the dev server could show anything. With thousands of modules, that takes a while, and every edit triggers a rebuild.</p>
+
+  <p>Vite turns this around. Modern browsers understand ES modules natively, so in development Vite <em>does not bundle your code at all</em>. When the browser asks for <code>/src/main.tsx</code>, Vite compiles that one file and returns it. The browser reads its imports and asks for each of those, and Vite compiles each one as it is requested. Work is done only for files the current page actually needs.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 380" role="img" aria-labelledby="f21t">
+      <title id="f21t">The browser requests modules one by one from the Vite dev server. Vite compiles your TSX and CSS on request, serves pre-bundled dependencies from node_modules/.vite/deps, and pushes hot updates over a WebSocket when you save a file.</title>
+
+      <rect x="20" y="30" width="250" height="300" rx="14" class="box plat"/>
+      <text x="40" y="60" class="h">Browser</text>
+      <text x="40" y="96" class="m">GET /src/main.tsx</text>
+      <text x="40" y="120" class="m">GET /src/styles.css</text>
+      <text x="40" y="144" class="m">GET /src/components/</text>
+      <text x="40" y="160" class="m">    AppShell.tsx</text>
+      <text x="40" y="184" class="m">GET /src/pages/Home.tsx</text>
+      <text x="40" y="208" class="m">GET /node_modules/.vite/</text>
+      <text x="40" y="224" class="m">    deps/react.js</text>
+      <text x="40" y="248" class="s">… one request per module</text>
+      <text x="40" y="300" class="s t-sky">runs native ES modules</text>
+
+      <rect x="370" y="30" width="300" height="300" rx="14" class="box lib"/>
+      <text x="390" y="60" class="h">Vite dev server</text>
+      <rect x="390" y="80" width="260" height="54" rx="10" class="box"/>
+      <text x="406" y="104" class="h">@vitejs/plugin-react</text>
+      <text x="406" y="124" class="s">TSX → JS, strips types, fast refresh</text>
+      <rect x="390" y="146" width="260" height="54" rx="10" class="box"/>
+      <text x="406" y="170" class="h">@tailwindcss/vite</text>
+      <text x="406" y="190" class="s">scans classes → writes the CSS</text>
+      <rect x="390" y="212" width="260" height="54" rx="10" class="box"/>
+      <text x="406" y="236" class="h">Dependency pre-bundling</text>
+      <text x="406" y="256" class="s">npm packages bundled once, cached</text>
+      <text x="390" y="300" class="s t-amber">compiles only what is asked for</text>
+
+      <rect x="770" y="30" width="170" height="130" rx="14" class="box"/>
+      <text x="788" y="60" class="h">Your files</text>
+      <text x="788" y="86" class="m">src/**/*.tsx</text>
+      <text x="788" y="106" class="m">src/styles.css</text>
+      <text x="788" y="132" class="s">read on request</text>
+
+      <rect x="770" y="200" width="170" height="130" rx="14" class="box lib"/>
+      <text x="788" y="230" class="h">node_modules</text>
+      <text x="788" y="256" class="m">react, three,</text>
+      <text x="788" y="276" class="m">gsap, zustand…</text>
+      <text x="788" y="302" class="s">pre-bundled once</text>
+
+      <path d="M270 100 H368" class="wire"/>
+      <text x="319" y="90" text-anchor="middle" class="s">request</text>
+      <path d="M370 150 H272" class="wire"/>
+      <text x="320" y="170" text-anchor="middle" class="s">plain JS</text>
+      <path d="M672 96 H768" class="wire both"/>
+      <path d="M672 260 H768" class="wire both"/>
+
+      <path d="M855 160 C855 360 300 372 160 334" class="wire focus dash"/>
+      <text x="560" y="368" text-anchor="middle" class="s t-bib">you save a file → only that module is replaced in the running page (HMR, over a WebSocket)</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 2.1.</b> The dev server is a just-in-time compiler. Your files are compiled when requested; npm packages are pre-bundled once into <code>node_modules/.vite/deps</code>, because packages like three.js are made of hundreds of tiny modules and would otherwise cost hundreds of requests.</figcaption>
+  </figure>
+
+  <h3>Hot module replacement</h3>
+  <p>When you save a file, Vite tells the browser over a WebSocket which module changed. The browser fetches the new version and swaps it into the running page. For React components, <code>@vitejs/plugin-react</code> adds <dfn>Fast Refresh</dfn>: the component re-renders with its new code while keeping its state. That is how you could edit a colour in <code>Home.tsx</code> and see it change without losing your scroll position.</p>
+
+  <aside class="note">
+    <span class="who">Something you may have seen</span>
+    While editing <code>AppShell.tsx</code>, the console can show <em>"You are calling createRoot() on a container that has already been passed to createRoot()"</em>. That means an update could not be swapped in place, so <code>main.tsx</code> ran again. It is a development-only artefact. A normal reload clears it, and it never happens in production.
+  </aside>
+
+  <p>Hot replacement has limits. If the changed module is not a React component, or is imported by code that cannot be updated in place, the update climbs the import chain until something can accept it. If it reaches the top, the page reloads or, as in the note beside this paragraph, re-runs the entry file.</p>
+
+  <!-- ============================================================ 2.3 -->
+  <h2><span class="sec">2.3</span>Production: bundle, split, hash</h2>
+
+  <p>For production the priorities flip. Now we want as few requests as possible, as few bytes as possible, and filenames that change whenever their content changes. <code>npm run build</code> runs two programs in a row:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 300" role="img" aria-labelledby="f22t">
+      <title id="f22t">The production pipeline: source files go through the TypeScript type check, which stops the build on any error, then Vite bundles, minifies, splits and hashes them into dist, which is uploaded to a static host that adds security headers.</title>
+
+      <rect x="20" y="70" width="160" height="120" rx="14" class="box"/>
+      <text x="38" y="100" class="h">Source</text>
+      <text x="38" y="124" class="m">*.tsx  *.ts</text>
+      <text x="38" y="144" class="m">styles.css</text>
+      <text x="38" y="164" class="m">archivo.woff2</text>
+
+      <rect x="230" y="70" width="170" height="120" rx="14" class="box focus"/>
+      <text x="248" y="100" class="h">tsc --noEmit</text>
+      <text x="248" y="124" class="s">checks every type,</text>
+      <text x="248" y="142" class="s">writes nothing</text>
+      <text x="248" y="172" class="s t-bib">any error stops here</text>
+
+      <rect x="450" y="70" width="200" height="120" rx="14" class="box lib"/>
+      <text x="468" y="100" class="h">vite build</text>
+      <text x="468" y="124" class="s">bundles 2,657 modules</text>
+      <text x="468" y="142" class="s">minifies, splits chunks,</text>
+      <text x="468" y="160" class="s">hashes filenames,</text>
+      <text x="468" y="178" class="s">injects the CSP tag</text>
+
+      <rect x="700" y="40" width="240" height="180" rx="14" class="box"/>
+      <text x="718" y="70" class="h">dist/</text>
+      <text x="718" y="96" class="m">index.html</text>
+      <text x="718" y="118" class="m">assets/index-[hash].css</text>
+      <text x="718" y="140" class="m">assets/index-[hash].js</text>
+      <text x="718" y="162" class="m t-bib">assets/PitchScene-[hash].js</text>
+      <text x="718" y="198" class="s">plain static files</text>
+
+      <rect x="700" y="244" width="240" height="46" rx="10" class="box ghost"/>
+      <text x="718" y="273">Static host <tspan class="s">+ vercel.json headers</tspan></text>
+
+      <path d="M180 130 H228" class="wire"/>
+      <path d="M400 130 H448" class="wire"/>
+      <path d="M650 130 H698" class="wire"/>
+      <path d="M820 220 V242" class="wire"/>
+      <path d="M315 190 V250 H80" class="wire mute dash"/>
+      <text x="200" y="244" class="s">fix the error, try again</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 2.2.</b> The production pipeline. The type check runs first, as a gate: Vite itself strips types without checking them, so without <code>tsc</code> a type error would ship.</figcaption>
+  </figure>
+
+  <p>That ordering surprises people. Vite (through its React plugin) removes type annotations but <em>does not check them</em>, because checking is slow and Vite is built for speed. Type checking is a separate job given to the TypeScript compiler with <code>--noEmit</code>, meaning "check, but do not produce files". The <code>&amp;&amp;</code> in the script means the bundler never runs if the check fails.</p>
+
+  <aside class="note">
+    <span class="who">Under the hood</span>
+    Vite 8 hands production bundling to <strong>Rolldown</strong>, a bundler written in Rust. You can see its name in the build's warning message, which suggests <code>build.rolldownOptions</code>.
+  </aside>
+
+  <h3>What the build produced</h3>
+  <p>Here is the real output of <code>npm run build</code> on this codebase today:</p>
+
+<figure class="code"><figcaption><span class="path">terminal</span><span>npm run build</span></figcaption><pre>✓ 2657 modules transformed.
+dist/index.html                       1.46 kB │ gzip:   0.74 kB
+dist/assets/index-CwAd8c68.css      158.41 kB │ gzip:  99.67 kB
+dist/assets/index-BTAvO62U.js       638.17 kB │ gzip: 210.69 kB
+<mark>dist/assets/PitchScene-DR1Vl6OR.js  978.93 kB │ gzip: 261.69 kB</mark>
+✓ built in 1.40s</pre></figure>
+
+  <p>Three things to notice:</p>
+  <ul>
+    <li><strong>The hashes</strong> such as <code>BTAvO62U</code> are computed from each file's content. Change one character in a component and that hash changes, so the browser fetches the new file; unchanged files keep their names and stay cached. The host can tell browsers to cache <code>assets/</code> forever.</li>
+    <li><strong>There are two JavaScript files, not one.</strong> That is code splitting, explained next.</li>
+    <li><strong>The CSS file is large for a CSS file</strong> because <code>vite.config.ts</code> sets <code>assetsInlineLimit: 200_000</code>, so the 90 kB Archivo font is embedded inside the CSS as base64 instead of being a separate request. One fewer request, at the cost of a bigger stylesheet.</li>
+  </ul>
+
+  <h3>Code splitting with a dynamic import</h3>
+  <p>The second chunk exists because of one line in <code>Home.tsx</code>:</p>
+
+<figure class="code"><figcaption><span class="path">src/pages/Home.tsx</span><span>lines 20–21</span></figcaption><pre><i>// three.js is the heaviest part of the app, so it loads after the page is up.</i>
+const PitchScene = lazy(() =&gt; <mark>import('../three/PitchScene')</mark>);</pre></figure>
+
+  <p>A normal <code>import x from '...'</code> at the top of a file is <em>static</em>: the bundler must include that code in the same chunk, because it is needed before the file can run. <code>import('...')</code> written as a function call is <em>dynamic</em>: it returns a promise and runs later. The bundler sees this and makes a split point. Everything reachable only through that dynamic import (the scene, three.js, React Three Fiber) goes into its own chunk.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 330" role="img" aria-labelledby="f23t">
+      <title id="f23t">The module graph split into two chunks. The main chunk holds main.tsx, the shell, all pages, the store and React. The scene chunk holds PitchScene, its helpers, three.js and React Three Fiber, reached only through a dynamic import from Home.</title>
+
+      <rect x="14" y="14" width="560" height="300" rx="16" class="box ghost"/>
+      <text x="32" y="42" class="s">index-[hash].js · 638 kB · loaded first</text>
+
+      <rect x="40" y="60" width="140" height="46" rx="10" class="box"/>
+      <text x="58" y="89" class="m">main.tsx</text>
+      <rect x="230" y="60" width="150" height="46" rx="10" class="box"/>
+      <text x="248" y="89" class="m">AppShell.tsx</text>
+      <rect x="230" y="130" width="150" height="46" rx="10" class="box"/>
+      <text x="248" y="159" class="m">pages/*.tsx</text>
+      <rect x="420" y="130" width="130" height="46" rx="10" class="box focus"/>
+      <text x="438" y="159" class="m">Home.tsx</text>
+      <rect x="230" y="200" width="150" height="46" rx="10" class="box data"/>
+      <text x="248" y="229" class="m">lib/store.ts …</text>
+      <rect x="40" y="250" width="500" height="46" rx="10" class="box lib"/>
+      <text x="58" y="279" class="s">react · react-dom · react-router · zustand · motion · gsap · lenis · lucide</text>
+
+      <path d="M180 83 H228" class="wire"/>
+      <path d="M305 106 V128" class="wire"/>
+      <path d="M380 153 H418" class="wire"/>
+      <path d="M305 176 V198" class="wire"/>
+
+      <rect x="640" y="14" width="306" height="300" rx="16" class="box focus" style="fill:rgb(255 107 53 / .05)"/>
+      <text x="658" y="42" class="s t-bib">PitchScene-[hash].js · 979 kB · loaded later</text>
+      <rect x="664" y="60" width="260" height="46" rx="10" class="box"/>
+      <text x="682" y="89" class="m">three/PitchScene.tsx</text>
+      <rect x="664" y="130" width="260" height="46" rx="10" class="box"/>
+      <text x="682" y="159" class="m">players · textures · effects</text>
+      <rect x="664" y="200" width="260" height="96" rx="10" class="box lib"/>
+      <text x="682" y="230" class="h">three</text>
+      <text x="682" y="254" class="h">@react-three/fiber</text>
+      <text x="682" y="280" class="s">most of the bytes are here</text>
+      <path d="M794 106 V128" class="wire"/>
+      <path d="M794 176 V198" class="wire"/>
+
+      <path d="M550 153 C600 153 610 83 662 83" class="wire focus dash"/>
+      <text x="604" y="72" text-anchor="middle" class="s t-bib">import()</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 2.3.</b> One dynamic <code>import()</code> splits the graph. The dashed orange arrow is the split point. A user who goes straight to <code>#/matches</code> never downloads the scene chunk at all.</figcaption>
+  </figure>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>Static imports decide what must load <em>together</em>; dynamic imports decide what can load <em>later</em>. Code splitting is not a build setting you tune; it is a design decision expressed in your import statements.</p>
+  </div>
+
+  <p>The build also prints a warning that some chunks are over 500 kB. That is a heuristic, not an error. The main chunk could be split further, for example by lazily loading the less-used tabs, but the bigger win (the scene) is already taken.</p>
+
+  <!-- ============================================================ 2.4 -->
+  <h2><span class="sec">2.4</span>The configuration file, read line by line</h2>
+
+  <p>All of the behaviour above is set in one short file. It is worth reading in full:</p>
+
+<figure class="code"><figcaption><span class="path">vite.config.ts</span><span>lines 7–51, abridged</span></figcaption><pre><i>// The app makes no network requests and loads nothing from other origins,</i>
+<i>// so the policy can be tight.</i>
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'", <i>// animation libraries set inline styles</i>
+  …
+].join('; ');
+
+function cspMeta(): Plugin {
+  return {
+    name: 'topane-csp-meta',
+    <mark>apply: 'build',</mark>                       <i>// never in the dev server</i>
+    <mark>transformIndexHtml: (html) =&gt;</mark>        <i>// a hook: rewrite index.html</i>
+      html.replace('&lt;meta charset="UTF-8" /&gt;',
+        `&lt;meta charset="UTF-8" /&gt;\n &lt;meta http-equiv="Content-Security-Policy" content="${CSP}" /&gt;`),
+  };
+}
+
+export default defineConfig(({ mode }) =&gt; {
+  const single = mode === 'single';
+  return {
+    <b>base: './',</b>                            <i>// relative URLs: works from any folder</i>
+    plugins: [react(), tailwindcss(), ...(single ? [viteSingleFile()] : [cspMeta()])],
+    build: {
+      outDir: single ? 'dist-single' : 'dist',
+      target: 'es2022',
+      <b>assetsInlineLimit: 200_000,</b>          <i>// inline the font</i>
+      sourcemap: false,
+    },
+    test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  };
+});</pre></figure>
+
+  <h3>Plugins are functions with hooks</h3>
+  <p>A Vite plugin is just an object with a name and some <dfn>hooks</dfn>: functions Vite calls at particular moments. <code>cspMeta</code> is a plugin written for this project in eight lines. Its <code>transformIndexHtml</code> hook receives the final HTML as a string and returns a modified string. <code>apply: 'build'</code> means it is skipped by the dev server, because the dev server injects its own inline scripts for hot reloading, and a strict policy would block them.</p>
+
+  <h3><code>base: './'</code></h3>
+  <p>By default, built files reference each other with absolute paths like <code>/assets/index.js</code>, which only work if the app is served from the root of a domain. <code>'./'</code> makes them relative, so <code>dist/</code> works from any sub-folder and even when opened as a local file.</p>
+
+  <!-- ============================================================ 2.5 -->
+  <h2><span class="sec">2.5</span>Two builds from one codebase</h2>
+
+  <p>The <code>mode</code> argument lets one config file describe two different products. Running <code>vite build --mode single</code> sets <code>mode</code> to <code>'single'</code>, and three things change together:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th><code>npm run build</code></th><th><code>npm run build:single</code></th></tr></thead>
+      <tbody>
+        <tr><td>Output</td><td><code>dist/</code>, several files</td><td><code>dist-single/</code>, one HTML file with all JS and CSS inlined</td></tr>
+        <tr><td>Extra plugin</td><td><code>cspMeta()</code> adds the security policy</td><td><code>viteSingleFile()</code> inlines everything</td></tr>
+        <tr><td>Router</td><td><code>HashRouter</code>, URL in the address bar</td><td><code>MemoryRouter</code>, URL kept in memory</td></tr>
+        <tr><td>Use it for</td><td>Deploying to a host</td><td>Emailing or uploading one file, viewing in a sandboxed frame</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>The router switch happens in application code, not in config. Vite replaces <code>import.meta.env.MODE</code> with the literal string at build time:</p>
+
+<figure class="code"><figcaption><span class="path">src/main.tsx</span><span>line 81</span></figcaption><pre>const Router = <mark>import.meta.env.MODE === 'single'</mark> ? MemoryRouter : HashRouter;</pre></figure>
+
+  <p>Why is the security policy missing from the single-file build? A strict policy forbids inline scripts (<code>script-src 'self'</code>), and a single-file build is <em>nothing but</em> inline scripts. The two goals are incompatible, so the project chose to apply the policy where it can work.</p>
+
+  <!-- ============================================================ 2.6 -->
+  <h2><span class="sec">2.6</span>TypeScript, set to strict</h2>
+
+  <p><code>tsconfig.json</code> controls how fussy the type checker is. Topane turns the fussiness up. The settings that matter most:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>"strict": true</code></td><td>Switches on the whole family of strict checks, including <code>strictNullChecks</code>: a value that might be <code>undefined</code> must be handled before use.</td></tr>
+        <tr><td><code>"noUncheckedIndexedAccess": true</code></td><td>Reading <code>array[i]</code> gives <code>T | undefined</code>, not <code>T</code>, because the index might be out of range.</td></tr>
+        <tr><td><code>"noUnusedLocals"</code>, <code>"noUnusedParameters"</code></td><td>Dead variables and parameters are errors, so leftovers do not pile up.</td></tr>
+        <tr><td><code>"isolatedModules": true</code></td><td>Every file must make sense on its own, because Vite compiles files one at a time (Figure 2.1).</td></tr>
+        <tr><td><code>"noEmit": true</code></td><td>TypeScript only checks. Vite produces the JavaScript.</td></tr>
+        <tr><td><code>"moduleResolution": "bundler"</code></td><td>Resolve imports the way Vite does, including <code>package.json</code> export maps.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>noUncheckedIndexedAccess</code> is the one that changes how code looks. You will see its fingerprints everywhere:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/store.ts</span><span>lines 40–44</span></figcaption><pre>const seeded: Partial&lt;Record&lt;SlotKey, string&gt;&gt; = {
+  GK: REGULARS<mark>[0]?.id</mark>,     <i>// REGULARS[0] might be undefined, so ?. is required</i>
+  MID1: REGULARS<mark>[1]?.id</mark>,
+  FWD: ME.id,
+};</pre></figure>
+
+  <p>Without the setting, <code>REGULARS[0].id</code> would compile, and if someone later emptied the array it would crash at runtime. With it, the compiler forces you to say what happens in the empty case. Similar small fallbacks, such as <code>SKIN[i] ?? '#d8a27b'</code>, appear throughout the code for the same reason.</p>
+
+  <div class="trap">
+    <span class="label">A common trap</span>
+    <p>"It compiled, so the types are right" is only true if something actually ran the compiler. Your editor shows type errors as you type, but <code>npm run dev</code> does not stop for them. Run <code>npm run typecheck</code> before you hand anything in, or rely on <code>npm run build</code>, which runs it for you.</p>
+  </div>
+
+  <!-- ============================================================ 2.7 -->
+  <h2><span class="sec">2.7</span>Deployment</h2>
+
+  <p>Because the build is a folder of static files (Lecture 1), deploying means copying <code>dist/</code> to any web host. The project includes a <code>vercel.json</code> for one particular host. It adds response headers to every file:</p>
+
+<figure class="code"><figcaption><span class="path">vercel.json</span><span>abridged</span></figcaption><pre>{ "headers": [ { "source": "/(.*)", "headers": [
+  { "key": "Content-Security-Policy", "value": "default-src 'self'; … <mark>frame-ancestors 'none'</mark>" },
+  { "key": "X-Content-Type-Options", "value": "nosniff" },
+  { "key": "X-Frame-Options", "value": "DENY" },
+  { "key": "Referrer-Policy", "value": "no-referrer" },
+  { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" },
+  { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" }
+] } ] }</pre></figure>
+
+  <p>Why repeat the security policy as a header when the build already put it in a meta tag? Because a few directives, including <code>frame-ancestors</code> (who may embed this page in a frame), are ignored when given in a meta tag. They only work as real HTTP headers. Lecture 11 goes through each header.</p>
+
+  <p>Notice also what is <em>absent</em>: no rewrite rules. Many single-page apps need the host to answer every unknown path with <code>index.html</code>, otherwise reloading <code>/matches</code> gives a 404. Topane's addresses look like <code>/#/matches</code>, and everything after <code>#</code> stays in the browser. The host only ever sees requests for <code>/</code>. Lecture 4 explains this trade-off.</p>
+
+  <div class="try">
+    <span class="label">Try it yourself</span>
+    <p>Run <code>npm run build</code>, then open <code>dist/index.html</code> in an editor and find the <code>Content-Security-Policy</code> meta tag that <code>cspMeta</code> inserted. Then run <code>npm run build:single</code> and compare: one file, no policy tag. Finally, change a word in <code>NotFound.tsx</code>, build again, and check which hashed filenames changed and which stayed the same.</p>
+  </div>
+
+  <!-- ============================================================ recall -->
+  <section class="recall" aria-labelledby="recall-h">
+    <h2 id="recall-h"><span class="sec">Before the next lecture</span>Check your understanding</h2>
+    <p>Try each one before you open it.</p>
+
+    <details><summary>Name the four problems a build tool solves for this project.</summary>
+      <div><p>Compiling TypeScript and JSX into JavaScript; resolving bare imports like <code>'react'</code> to real files; generating the CSS for Tailwind classes; and, for production, combining, minifying and content-hashing files so they load fast and cache well.</p></div></details>
+
+    <details><summary>Why is the dev server fast to start even though the app has thousands of modules?</summary>
+      <div><p>It does not bundle your code in development. The browser loads ES modules natively and Vite compiles each file only when it is requested. Only npm dependencies are pre-bundled, once, and then cached.</p></div></details>
+
+    <details><summary>Vite already compiles TypeScript. Why does the build script run <code>tsc --noEmit</code> first?</summary>
+      <div><p>Vite strips type annotations but does not check them. <code>tsc --noEmit</code> does the checking without writing files. Running it first with <code>&amp;&amp;</code> makes type errors stop the build instead of shipping.</p></div></details>
+
+    <details><summary>What single line causes the build to produce a separate <code>PitchScene</code> chunk, and what is the user-facing benefit?</summary>
+      <div><p><code>lazy(() =&gt; import('../three/PitchScene'))</code> in <code>Home.tsx</code>. The dynamic import is a split point, so the large three.js code loads after the page is usable, and screens that never show the scene never download it.</p></div></details>
+
+    <details><summary>Why does the single-file build use <code>MemoryRouter</code> and skip the security-policy tag?</summary>
+      <div><p>It is meant to run inside sandboxed viewers that do not reliably keep a hash URL in sync, so navigation is kept in memory. And it consists entirely of inline scripts, which a strict <code>script-src 'self'</code> policy would block.</p></div></details>
+
+    <details><summary>With <code>noUncheckedIndexedAccess</code> on, what is the type of <code>PITCHES[0]</code>, and why is that useful?</summary>
+      <div><p><code>Pitch | undefined</code>. The compiler cannot know the array is non-empty, so it forces you to handle the missing case, turning a possible runtime crash into a compile-time decision.</p></div></details>
+  </section>
+
+  <nav class="next-prev" aria-label="Lecture navigation">
+    <a href="../01-the-big-picture/index.html"><span class="dir">Previous lecture</span><span class="ttl">1. The big picture</span></a>
+    <a class="next" href="../03-react-and-components/index.html"><span class="dir">Next lecture</span><span class="ttl">3. React and components</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+</body>
+</html>

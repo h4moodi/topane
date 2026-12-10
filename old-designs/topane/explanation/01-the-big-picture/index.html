@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. The big picture · Topane architecture</title>
+<meta name="description" content="What kind of application Topane is, what it is built from, how the code is layered, and what happens between typing the address and seeing the pitch.">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-start" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-bib" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b35"/></marker>
+    <marker id="ar-turf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34c77b"/></marker>
+    <marker id="ar-sky" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6fa8ff"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="../index.html">Topane<span>.</span></a>
+    <span class="where">Lecture 1 of 11: The big picture</span>
+    <nav aria-label="Lecture">
+      <a href="../index.html">Contents</a>
+      <a href="../02-build-and-tooling/index.html">Next</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <div class="lecture-head">
+    <div class="shirt" aria-hidden="true">01</div>
+    <h1>The big picture</h1>
+    <p class="lede">Before we open a single file we need a map. Today we answer three questions: what kind of application Topane is, what it is built from, and what happens between you typing the address and the floodlit pitch appearing on screen. Every later lecture zooms into one part of the map you build here.</p>
+  </div>
+
+  <ol class="strip" aria-label="All lectures">
+    <li><a href="../01-the-big-picture/index.html" aria-current="page" title="The big picture">1</a></li>
+    <li><a href="../02-build-and-tooling/index.html" title="Build and tooling">2</a></li>
+    <li><a href="../03-react-and-components/index.html" title="React and components">3</a></li>
+    <li><a href="../04-routing-and-the-app-shell/index.html" title="Routing and the app shell">4</a></li>
+    <li><a href="../05-state-and-persistence/index.html" title="State and persistence">5</a></li>
+    <li><a href="../06-the-domain-data-and-time/index.html" title="The domain: data and time">6</a></li>
+    <li><a href="../07-the-two-task-flows/index.html" title="The two task flows">7</a></li>
+    <li><a href="../08-styling-and-the-design-system/index.html" title="Styling and the design system">8</a></li>
+    <li><a href="../09-motion-and-scroll/index.html" title="Motion and scroll">9</a></li>
+    <li><a href="../10-the-3d-scene/index.html" title="The 3D scene">10</a></li>
+    <li><a href="../11-quality-security-access-tests/index.html" title="Quality: security, access, tests">11</a></li>
+  </ol>
+
+  <p>Topane is a booking app for five-a-side football pitches in Erbil. As a user you do two things with it. First, you <strong>find and book a pitch</strong>: search, pick a venue, choose an hour, pay. Second, you <strong>build a team</strong>: the booking comes with a five-player lineup, two friends are already in, and you invite nearby players to fill the open positions until the team is complete and can be shared with spectators.</p>
+
+  <p>Those two journeys are the "task flows" from your HCI brief. Hold them in your head, because every architectural decision we discuss exists to serve one of them.</p>
+
+  <aside class="note">
+    <span class="who">A note on reading this course</span>
+    File references look like <code>src/lib/store.ts</code>. Open them alongside the lecture. Architecture only becomes real when you see the same idea in the diagram and in the code.
+  </aside>
+
+  <!-- ============================================================ 1.1 -->
+  <h2><span class="sec">1.1</span>What kind of application is this?</h2>
+
+  <p>The most important architectural fact about Topane fits in one sentence: <strong>there is no server-side code.</strong> No database, no API, no login service. Everything the app does happens inside your browser tab.</p>
+
+  <p>That makes it a <dfn>single-page application</dfn>, or SPA. The browser downloads one HTML page and a bundle of JavaScript exactly once. From then on, "moving to another page" is just JavaScript swapping what is on screen. The browser never fetches another HTML document.</p>
+
+  <p>Compare that with the classic architecture you may have met in a databases or web course, where every click goes back to a server:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 390" role="img" aria-labelledby="f11t">
+      <title id="f11t">Left: a typical web app where the browser sends a request to a server on every click and the server queries a database. Right: Topane, where a static host sends the files once and the browser tab holds the code, the in-memory store and localStorage.</title>
+      <text x="20" y="26" class="c">A typical web app</text>
+      <text x="500" y="26" class="c">Topane</text>
+      <line x1="470" y1="10" x2="470" y2="380" class="rule" stroke-dasharray="4 6"/>
+
+      <!-- left -->
+      <rect x="20" y="64" width="176" height="84" rx="12" class="box plat"/>
+      <text x="40" y="98" class="h">Browser</text>
+      <text x="40" y="122" class="s">shows what it is sent</text>
+
+      <rect x="316" y="64" width="144" height="84" rx="12" class="box"/>
+      <text x="334" y="98" class="h">Server</text>
+      <text x="334" y="122" class="s">routing, logic, rules</text>
+
+      <rect x="316" y="236" width="144" height="72" rx="12" class="box data"/>
+      <text x="334" y="266" class="h">Database</text>
+      <text x="334" y="288" class="s">bookings, users</text>
+
+      <path d="M196 92 H314" class="wire"/>
+      <path d="M316 124 H198" class="wire"/>
+      <text x="256" y="84" text-anchor="middle" class="s">request</text>
+      <text x="256" y="142" text-anchor="middle" class="s">HTML or JSON</text>
+      <path d="M388 150 V234" class="wire both"/>
+      <text x="400" y="198" class="s">queries</text>
+      <text x="20" y="352" class="s">Every click is a round trip. Logic and data live on the server.</text>
+
+      <!-- right -->
+      <rect x="520" y="44" width="400" height="46" rx="10" class="box ghost"/>
+      <text x="540" y="73">Static host <tspan class="s">sends index.html, JS and CSS</tspan></text>
+      <path d="M720 90 V122" class="wire focus"/>
+      <text x="732" y="112" class="s">once</text>
+
+      <rect x="500" y="124" width="440" height="214" rx="16" class="box plat"/>
+      <text x="520" y="150" class="s t-sky">Your browser tab</text>
+
+      <rect x="522" y="164" width="396" height="62" rx="10" class="box focus"/>
+      <text x="542" y="192" class="h">The app: React components + logic</text>
+      <text x="542" y="214" class="s">routing, rules and "payments" all run here</text>
+
+      <rect x="522" y="254" width="182" height="62" rx="10" class="box data"/>
+      <text x="540" y="281" class="h">Store</text>
+      <text x="540" y="302" class="s">bookings in memory</text>
+
+      <rect x="736" y="254" width="182" height="62" rx="10" class="box data"/>
+      <text x="754" y="281" class="h">localStorage</text>
+      <text x="754" y="302" class="s">same data, on disk</text>
+
+      <path d="M612 226 V252" class="wire both data"/>
+      <path d="M704 285 H734" class="wire both data"/>
+      <text x="500" y="370" class="s">Nothing is sent anywhere after the first load. Data stays on this device.</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 1.1.</b> Two ways to build a web app. In the typical model on the left, the server is the brain. In Topane the brain moved into the tab, and the host is only a file server.</figcaption>
+  </figure>
+
+  <p>Moving the brain into the browser has consequences you will meet again and again in this course:</p>
+  <ul>
+    <li><strong>Routing is done in JavaScript.</strong> Something has to read the address bar and decide which screen to show. That is React Router (Lecture 4).</li>
+    <li><strong>State lives in memory and is saved to the browser's own storage.</strong> If you open Topane in a different browser, your bookings are not there (Lecture 5).</li>
+    <li><strong>The "server-side" rules still have to exist</strong>, such as "you cannot book a slot someone else already has". They are just written in TypeScript and run on the client (Lecture 6).</li>
+    <li><strong>Security looks different.</strong> There is no password to steal, but you still have to treat the address bar and saved data as untrusted input (Lecture 11).</li>
+    <li><strong>Hosting is trivial.</strong> The built app is a folder of static files that any web host can serve (Lecture 2).</li>
+  </ul>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>Topane is a client-only single-page application. The host serves files; the browser does everything else. When you wonder "where does X happen?", the answer is always "in the tab", and the follow-up question is "in which layer?"</p>
+  </div>
+
+  <!-- ============================================================ 1.2 -->
+  <h2><span class="sec">1.2</span>The stack: one job per library</h2>
+
+  <p>A modern front end is assembled from libraries, each solving one problem well. A useful habit when you meet a new codebase is to write down, for every dependency in <code>package.json</code>, the single job it does. Here is that list for Topane:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Job</th><th>Library</th><th>Why it is here</th><th>Lecture</th></tr></thead>
+      <tbody>
+        <tr><td>Describe the UI</td><td>React 19</td><td>You write components as functions of state; React keeps the page in sync with them.</td><td>3</td></tr>
+        <tr><td>Catch mistakes before running</td><td>TypeScript</td><td>Types for every booking, slot and pitch. Most typos become compile errors.</td><td>2</td></tr>
+        <tr><td>Build and serve</td><td>Vite</td><td>Turns TSX and CSS into files a browser understands; instant reload while you work.</td><td>2</td></tr>
+        <tr><td>Style</td><td>Tailwind CSS 4</td><td>Utility classes generated from design tokens such as <code>bg-bib</code>.</td><td>8</td></tr>
+        <tr><td>Map URLs to screens</td><td>React Router</td><td>Hash-based routes, URL parameters, links and back-button behaviour.</td><td>4</td></tr>
+        <tr><td>Shared state</td><td>Zustand</td><td>One small store for bookings and settings, saved to localStorage.</td><td>5</td></tr>
+        <tr><td>UI transitions</td><td>Motion</td><td>Page fades, the sliding tab marker, list changes.</td><td>9</td></tr>
+        <tr><td>Scroll choreography</td><td>GSAP + ScrollTrigger</td><td>Ties scroll position to the 3D camera; animates the headline.</td><td>9</td></tr>
+        <tr><td>Smooth wheel scroll</td><td>Lenis</td><td>Inertial scrolling on desktop.</td><td>9</td></tr>
+        <tr><td>3D</td><td>Three.js + React Three Fiber</td><td>The floodlit pitch on the home screen.</td><td>10</td></tr>
+        <tr><td>Icons</td><td>lucide-react</td><td>SVG icons as React components.</td><td>3</td></tr>
+        <tr><td>Unit tests</td><td>Vitest</td><td>Runs the tests for dates, slots and saved data.</td><td>11</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="note">
+    <span class="who">Why so many animation libraries?</span>
+    Each one is best at a different kind of motion. Lecture 9 explains the split and why using one library for everything would make the code worse, not simpler.
+  </aside>
+
+  <p>Notice what is <em>not</em> on the list: no HTTP client, no database driver, no authentication library. A dependency list is a portrait of an architecture, and this one shows a self-contained client.</p>
+
+  <!-- ============================================================ 1.3 -->
+  <h2><span class="sec">1.3</span>The architecture in layers</h2>
+
+  <p>Now the central diagram of the course. We can draw Topane as a stack of layers. Each layer is allowed to use the layers <em>below</em> it, never the ones above. That one rule is what keeps a codebase understandable as it grows.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 548" role="img" aria-labelledby="f12t">
+      <title id="f12t">Seven layers from top to bottom: entry, shell, screens, building blocks, logic and state, libraries, and the browser platform. Each layer imports only from layers below it.</title>
+
+      <path d="M30 36 V524" class="wire mute"/>
+      <text transform="translate(18 300) rotate(-90)" text-anchor="middle" class="s">each layer imports from the layers below</text>
+
+      <rect x="56" y="18" width="780" height="60" rx="12" class="box"/>
+      <text x="76" y="54" class="c">Entry</text>
+      <text x="236" y="46"><tspan class="m">index.html</tspan>  →  <tspan class="m">src/main.tsx</tspan></text>
+      <text x="236" y="66" class="s">loads the CSS, creates the React root, sets up the router and error boundary</text>
+      <text x="856" y="54" class="s">L 1, 2</text>
+
+      <rect x="56" y="92" width="780" height="60" rx="12" class="box"/>
+      <text x="76" y="128" class="c">Shell</text>
+      <text x="236" y="120"><tspan class="m">components/AppShell.tsx</tspan>  + route table</text>
+      <text x="236" y="140" class="s">navigation bars, page transitions, focus, toasts, smooth scroll</text>
+      <text x="856" y="128" class="s">L 4</text>
+
+      <rect x="56" y="166" width="780" height="60" rx="12" class="box focus"/>
+      <text x="76" y="202" class="c">Screens</text>
+      <text x="236" y="194" class="m">pages/*.tsx</text>
+      <text x="236" y="214" class="s">Home, Pitches, PitchDetail, Review, Confirmation, Lineup, Invite, Spectator, Matches, Map…</text>
+      <text x="856" y="202" class="s">L 3, 7</text>
+
+      <rect x="56" y="240" width="380" height="60" rx="12" class="box"/>
+      <text x="76" y="276" class="c">Blocks</text>
+      <text x="186" y="268" class="m">components/ui.tsx …</text>
+      <text x="186" y="288" class="s">buttons, cards, the lineup pitch</text>
+      <rect x="456" y="240" width="380" height="60" rx="12" class="box"/>
+      <text x="476" y="276" class="c">3D</text>
+      <text x="536" y="268" class="m">three/PitchScene.tsx …</text>
+      <text x="536" y="288" class="s">the floodlit pitch, loaded late</text>
+      <text x="856" y="276" class="s">L 3, 8, 10</text>
+
+      <rect x="56" y="314" width="780" height="60" rx="12" class="box data"/>
+      <text x="76" y="350" class="c">Logic</text>
+      <text x="236" y="342"><tspan class="m">lib/store.ts  lib/time.ts  lib/data.ts  lib/hooks.ts</tspan></text>
+      <text x="236" y="362" class="s">bookings and lineups, booking rules, sample venues and players, shared hooks</text>
+      <text x="856" y="350" class="s">L 5, 6</text>
+
+      <rect x="56" y="388" width="780" height="60" rx="12" class="box lib"/>
+      <text x="76" y="424" class="c">Libraries</text>
+      <text x="236" y="416">React · React Router · Zustand · Motion · GSAP · Lenis · Three.js</text>
+      <text x="236" y="436" class="s">code we use but did not write (node_modules)</text>
+      <text x="856" y="424" class="s">L 3 to 10</text>
+
+      <rect x="56" y="462" width="780" height="60" rx="12" class="box plat"/>
+      <text x="76" y="498" class="c">Browser</text>
+      <text x="236" y="490">DOM · URL and history · localStorage · WebGL and the GPU</text>
+      <text x="236" y="510" class="s">what every web app ultimately runs on</text>
+      <text x="856" y="498" class="s">L 4, 5, 10</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 1.2.</b> Topane as seven layers. Screens are in orange because they are where the two task flows live: most of your reading time goes there. The labels on the right say which lecture covers each layer.</figcaption>
+  </figure>
+
+  <ul class="legend" aria-label="Colour key used in every diagram">
+    <li><span class="swatch sw-chalk"></span>Code in this repository</li>
+    <li><span class="swatch sw-sky"></span>Browser and platform</li>
+    <li><span class="swatch sw-turf"></span>State and data</li>
+    <li><span class="swatch sw-amber"></span>Third-party library</li>
+    <li><span class="swatch sw-bib"></span>What this figure is about</li>
+    <li><span class="swatch sw-ghost"></span>Outside the app, or optional</li>
+  </ul>
+
+  <p style="margin-top:22px">Read the stack from the bottom up and you get the order of <em>stability</em>. The browser changes slowest. The libraries change on their own release schedules. The logic layer, <code>lib/</code>, holds the rules of the domain and should change only when the rules change. The screens change whenever the design changes, which is often.</p>
+
+  <p>That ordering explains a choice you will see throughout the code: the files in <code>lib/time.ts</code> and <code>lib/data.ts</code> do not import React at all. They are plain TypeScript functions. Because they depend on nothing above them, they can be tested without a browser, and the screens can be redesigned without touching them.</p>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>Dependencies point downward, towards the pure logic. If you ever find <code>lib/time.ts</code> importing a page component, something has gone wrong: the most stable code would then depend on the least stable.</p>
+  </div>
+
+  <aside class="note">
+    <span class="who">One honest exception</span>
+    <code>lib/hooks.ts</code> uses React (hooks are React features) and reads the store. It sits in <code>lib/</code> because it is shared by many screens, not because it is pure. Real architectures have a few such seams; the point is to know where they are.
+  </aside>
+
+  <!-- ============================================================ 1.4 -->
+  <h2><span class="sec">1.4</span>The folder map</h2>
+
+  <p>The layers map straight onto folders. Here is <code>src/</code> with the important files annotated:</p>
+
+<pre class="tree">src/
+├─ main.tsx              <i>entry: React root, router, route table, error boundary</i>
+├─ styles.css            <i>Tailwind import, design tokens, a few shared classes</i>
+├─ components/
+│  ├─ AppShell.tsx       <i>the frame around every screen: nav, transitions, toasts</i>
+│  ├─ ui.tsx             <i>small building blocks: Button, Page, Chip, DateStrip…</i>
+│  ├─ PitchCard.tsx      <i>one venue in a list</i>
+│  └─ FormationPitch.tsx <i>the 1-1-2-1 lineup drawn on a pitch</i>
+├─ pages/                <i>one file per screen</i>
+│  ├─ Home.tsx  Pitches.tsx  PitchDetail.tsx  Review.tsx  Confirmation.tsx   <b>← flow 1</b>
+│  ├─ Lineup.tsx  Invite.tsx  Spectator.tsx                                  <b>← flow 2</b>
+│  └─ Matches.tsx  MapPage.tsx  Players.tsx  Account.tsx  NotFound.tsx
+├─ lib/
+│  ├─ store.ts           <i>Zustand store: bookings, lineups, actions, saving</i>
+│  ├─ time.ts            <i>dates, opening hours, slot availability, booking ids</i>
+│  ├─ data.ts            <i>sample pitches, players and opponents</i>
+│  ├─ hooks.ts           <i>useNow, useReducedMotionPref, useCopy…</i>
+│  ├─ gsap.ts            <i>registers GSAP plugins once</i>
+│  └─ logic.test.ts      <i>unit tests for the rules</i>
+└─ three/                <i>the 3D scene, about 2,000 lines on its own</i>
+   ├─ PitchScene.tsx     <i>canvas, lights, camera rig, goals, stands, ball</i>
+   ├─ players.ts         <i>footballers built from primitives</i>
+   ├─ textures.ts        <i>turf, lines and nets painted on a canvas at runtime</i>
+   ├─ effects.tsx        <i>bloom, environment light, adaptive resolution</i>
+   └─ grass.ts  stands.ts  materials.ts  players.test.ts</pre>
+
+  <p>A quick sense of proportion helps. The whole of <code>src/</code> is about 6,100 lines. The 3D scene accounts for a third of it, the screens for another third, and the rules in <code>lib/</code> for under a thousand. The part that decides whether a booking is valid is small and dense; the part that makes it look good is large.</p>
+
+  <!-- ============================================================ 1.5 -->
+  <h2><span class="sec">1.5</span>The life of a page load</h2>
+
+  <p>Let us follow what happens when you open <code>http://localhost:5173/</code>. This sequence is worth knowing cold, because most "why is this blank?" bugs are a failure at one of these steps.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 250" role="img" aria-labelledby="f13t">
+      <title id="f13t">Seven steps of a page load: request index.html, load main.tsx and its imports, create the store and read saved data, create the React root, match the route, first paint, then load the 3D scene late.</title>
+      <line x1="60" y1="56" x2="900" y2="56" class="rule"/>
+      <g>
+        <circle cx="60" cy="56" r="22" class="box plat"/><text x="60" y="62" text-anchor="middle" class="h">1</text>
+        <text x="60" y="108" text-anchor="middle" class="h">Request</text>
+        <text x="60" y="130" text-anchor="middle" class="s">browser fetches</text>
+        <text x="60" y="148" text-anchor="middle" class="s">index.html</text>
+      </g>
+      <g>
+        <circle cx="200" cy="56" r="22" class="box"/><text x="200" y="62" text-anchor="middle" class="h">2</text>
+        <text x="200" y="108" text-anchor="middle" class="h">Modules</text>
+        <text x="200" y="130" text-anchor="middle" class="s">main.tsx and every</text>
+        <text x="200" y="148" text-anchor="middle" class="s">file it imports</text>
+      </g>
+      <g>
+        <circle cx="340" cy="56" r="22" class="box data"/><text x="340" y="62" text-anchor="middle" class="h">3</text>
+        <text x="340" y="108" text-anchor="middle" class="h">Store</text>
+        <text x="340" y="130" text-anchor="middle" class="s">reads localStorage,</text>
+        <text x="340" y="148" text-anchor="middle" class="s">checks every field</text>
+      </g>
+      <g>
+        <circle cx="480" cy="56" r="22" class="box"/><text x="480" y="62" text-anchor="middle" class="h">4</text>
+        <text x="480" y="108" text-anchor="middle" class="h">Root</text>
+        <text x="480" y="130" text-anchor="middle" class="s">createRoot(#root)</text>
+        <text x="480" y="148" text-anchor="middle" class="s">.render(&lt;App&gt;)</text>
+      </g>
+      <g>
+        <circle cx="620" cy="56" r="22" class="box"/><text x="620" y="62" text-anchor="middle" class="h">5</text>
+        <text x="620" y="108" text-anchor="middle" class="h">Route</text>
+        <text x="620" y="130" text-anchor="middle" class="s">HashRouter reads #/</text>
+        <text x="620" y="148" text-anchor="middle" class="s">and picks Home</text>
+      </g>
+      <g>
+        <circle cx="760" cy="56" r="22" class="box"/><text x="760" y="62" text-anchor="middle" class="h">6</text>
+        <text x="760" y="108" text-anchor="middle" class="h">First paint</text>
+        <text x="760" y="130" text-anchor="middle" class="s">nav, headline and a</text>
+        <text x="760" y="148" text-anchor="middle" class="s">drawn poster pitch</text>
+      </g>
+      <g>
+        <circle cx="900" cy="56" r="22" class="box focus"/><text x="900" y="62" text-anchor="middle" class="h">7</text>
+        <text x="900" y="108" text-anchor="middle" class="h t-bib">Late load</text>
+        <text x="900" y="130" text-anchor="middle" class="s">three.js arrives,</text>
+        <text x="900" y="148" text-anchor="middle" class="s">live scene fades in</text>
+      </g>
+      <path d="M760 186 C800 214 860 214 900 186" class="wire focus dash"/>
+      <text x="830" y="234" text-anchor="middle" class="s">the user can already read, search and tap here</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 1.3.</b> From address bar to floodlights. Steps 1 to 6 happen in a blink. Step 7 is deliberately last: three.js is the heaviest code in the app, so the page becomes usable before it arrives.</figcaption>
+  </figure>
+
+  <h3>Steps 1 and 2: the HTML is almost empty</h3>
+  <p>Open <code>index.html</code> at the project root. Apart from some meta tags, its body is just this:</p>
+
+<figure class="code"><figcaption><span class="path">index.html</span><span>lines 12–21</span></figcaption><pre>&lt;body&gt;
+  <mark>&lt;div id="root"&gt;&lt;/div&gt;</mark>
+  &lt;noscript&gt; … This demo needs JavaScript to run. &lt;/noscript&gt;
+  <mark>&lt;script type="module" src="/src/main.tsx"&gt;&lt;/script&gt;</mark>
+&lt;/body&gt;</pre></figure>
+
+  <p>An empty <code>div</code> and one script. Everything you see is put inside <code>#root</code> by JavaScript. <code>type="module"</code> tells the browser this is an ES module, so it can <code>import</code> other files. Each import pulls in more files until the whole <dfn>module graph</dfn> is loaded.</p>
+
+  <h3>Step 3: the store wakes up before React does</h3>
+  <p>Here is a subtle point many students miss. <code>main.tsx</code> imports the store, so the store module runs while the imports are being evaluated, before any component exists. At that moment the store reads its saved copy from <code>localStorage</code>, checks every field, and fills itself in. So by the time React draws the first frame, your bookings are already in memory. Lecture 5 shows exactly how that check works.</p>
+
+  <h3>Steps 4 and 5: the root and the router</h3>
+
+<figure class="code"><figcaption><span class="path">src/main.tsx</span><span>lines 81–92</span></figcaption><pre><i>// The single-file build runs inside a sandboxed viewer… so it keeps navigation in memory.</i>
+const Router = import.meta.env.MODE === 'single' ? MemoryRouter : HashRouter;
+
+const container = document.getElementById('root');
+if (container) {
+  <mark>createRoot(container).render(</mark>
+    &lt;StrictMode&gt;
+      &lt;ErrorBoundary&gt;
+        &lt;Router&gt;{routes}&lt;/Router&gt;
+      &lt;/ErrorBoundary&gt;
+    &lt;/StrictMode&gt;,
+  );
+}</pre></figure>
+
+  <p>Read the nesting from the outside in. <code>StrictMode</code> is a development aid that runs some checks twice to surface bugs. <code>ErrorBoundary</code> catches any crash below it and shows a "Something went wrong" screen instead of a blank page. <code>Router</code> watches the address bar. <code>routes</code> is the table that maps addresses to screens. Each of these gets proper attention later; for now, notice that the whole app is one tree of components with a single root.</p>
+
+  <h3>Steps 6 and 7: paint first, decorate later</h3>
+  <p>The home screen needs to look like a floodlit pitch immediately. But three.js and the scene code are large. So <code>Home.tsx</code> does two things at once: it draws a cheap pitch in plain SVG and CSS (the "poster"), and it asks for the real 3D scene with <code>lazy(() =&gt; import('../three/PitchScene'))</code>. When the scene renders its first frame, it fades in over the poster. On a machine without WebGL, the poster simply stays. Lecture 10 covers this in detail.</p>
+
+  <!-- ============================================================ 1.6 -->
+  <h2><span class="sec">1.6</span>Three ideas to carry through the course</h2>
+
+  <p>If you remember nothing else, remember these. Every lecture is an elaboration of one of them.</p>
+
+  <h3>1. The UI is a function of state</h3>
+  <p>No screen in Topane "remembers" what it shows. Each one recomputes its picture from three sources: the URL, the store, and the current time. That is why you can reload any page mid-flow and land in the same place. Lectures 3, 5 and 7.</p>
+
+  <h3>2. Check input at the edges</h3>
+  <p>Data can enter the app only through a few doors: the address bar, saved data in localStorage, and what the user types. At every door the data is checked before anything else sees it. Inside, the code can then trust its own types. Lectures 4, 5 and 11.</p>
+
+  <h3>3. Pay for expensive things only when they are seen</h3>
+  <p>The 3D scene loads after the page, stops rendering when scrolled out of view or when the tab is hidden, and lowers its own resolution on slow GPUs. Lectures 9 and 10.</p>
+
+  <div class="try">
+    <span class="label">Try it yourself</span>
+    <p>Run <code>npm run dev</code>, open the app, then open your browser's developer tools. Under <strong>Application → Local Storage</strong>, find the key <code>topane-demo-v1</code>. Book a pitch and watch the value change. Then delete the key and reload: your bookings are gone, because that key is the only place they ever lived.</p>
+  </div>
+
+  <!-- ============================================================ recall -->
+  <section class="recall" aria-labelledby="recall-h">
+    <h2 id="recall-h"><span class="sec">Before the next lecture</span>Check your understanding</h2>
+    <p>Answer each question out loud or on paper before opening it. Retrieving an answer is what makes it stick; rereading is not.</p>
+
+    <details><summary>Why can Topane be deployed to any static web host, with no server configuration?</summary>
+      <div><p>Because there is no server-side code. The build produces plain files (HTML, JS, CSS). Routing uses the part of the URL after <code>#</code>, which the browser never sends to the server, so the host only ever has to serve <code>index.html</code>.</p></div></details>
+
+    <details><summary>A friend books a pitch on their phone. Will it appear when they open Topane on their laptop? Why?</summary>
+      <div><p>No. Bookings are kept in the store and saved to that browser's <code>localStorage</code>. Nothing is ever sent to a server, so each browser on each device has its own separate data.</p></div></details>
+
+    <details><summary>Which folder can be unit-tested without a browser, and what architectural choice makes that possible?</summary>
+      <div><p><code>src/lib/</code>, specifically <code>time.ts</code>, <code>data.ts</code> and the checking functions in <code>store.ts</code>. They are plain TypeScript that does not depend on React or the DOM, because dependencies point downward toward pure logic.</p></div></details>
+
+    <details><summary>By the time React draws the first frame, have saved bookings been loaded? Explain why.</summary>
+      <div><p>Yes. The store module is imported by <code>main.tsx</code>, so it runs during module evaluation, before <code>createRoot</code>. localStorage is synchronous, so the saved copy is read and checked immediately when the store is created.</p></div></details>
+
+    <details><summary>Why does the home page draw an SVG "poster" pitch instead of waiting for the 3D scene?</summary>
+      <div><p>three.js is the heaviest code in the app. Drawing a cheap poster lets the page become readable and usable straight away; the live scene fades in once it has loaded and rendered a frame. The poster also covers devices without WebGL.</p></div></details>
+  </section>
+
+  <nav class="next-prev" aria-label="Lecture navigation">
+    <a class="next" href="../02-build-and-tooling/index.html"><span class="dir">Next lecture</span><span class="ttl">2. Build and tooling</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+</body>
+</html>

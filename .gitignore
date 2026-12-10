@@ -1,0 +1,20 @@
+# Dependencies and build output (rebuilt by npm install / npm run build)
+node_modules/
+dist/
+dist-single/
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Local Claude Code settings (per-machine, may contain personal permissions)
+.claude/settings.local.json
+**/.claude/settings.local.json
+
+# Course material: lecture slides, labs and the copyrighted textbook PDF.
+# Kept in OneDrive; not part of the project history.
+lectures/
+
+# Scratch and OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. The 3D scene · Topane architecture</title>
+<meta name="description" content="How the floodlit pitch on Topane's home page works: WebGL and scene graphs, React Three Fiber, fitting the scene into the page, procedural textures and players, draw calls and batching, the scroll-driven camera rig, lighting, post-processing and the performance budget.">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .rig { display: grid; gap: 16px; }
+  .rig-views { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .rig-views figure { margin: 0; }
+  .rig-views figcaption { color: var(--mute); font-size: 13px; margin-top: 6px; }
+  .rig-read { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .rig-read div { border: 1px solid var(--board-edge); border-radius: 10px; padding: 8px 10px; background: rgb(11 18 32 / .35); }
+  .rig-read span { display: block; color: var(--mute); font-size: 12px; }
+  .rig-read b { font-family: var(--mono); font-weight: 500; font-size: 13.5px; }
+  @media (max-width: 760px) { .rig-views { grid-template-columns: 1fr; } .rig-read { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-start" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-bib" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b35"/></marker>
+    <marker id="ar-turf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34c77b"/></marker>
+    <marker id="ar-sky" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6fa8ff"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="../index.html">Topane<span>.</span></a>
+    <span class="where">Lecture 10 of 11: The 3D scene</span>
+    <nav aria-label="Lecture">
+      <a href="../09-motion-and-scroll/index.html">Previous</a>
+      <a href="../index.html">Contents</a>
+      <a href="../11-quality-security-access-tests/index.html">Next</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <div class="lecture-head">
+    <div class="shirt" aria-hidden="true">10</div>
+    <h1>The 3D scene</h1>
+    <p class="lede">A third of Topane's code draws one picture: a floodlit pitch at night with ten players, two goals and two stands, seen from a camera that swoops down as you scroll. Today we learn how 3D rendering works in a browser, how React drives it, how every texture and player is generated in code, and the long list of tricks that keep it running smoothly on a phone.</p>
+  </div>
+
+  <ol class="strip" aria-label="All lectures">
+    <li><a href="../01-the-big-picture/index.html" title="The big picture">1</a></li>
+    <li><a href="../02-build-and-tooling/index.html" title="Build and tooling">2</a></li>
+    <li><a href="../03-react-and-components/index.html" title="React and components">3</a></li>
+    <li><a href="../04-routing-and-the-app-shell/index.html" title="Routing and the app shell">4</a></li>
+    <li><a href="../05-state-and-persistence/index.html" title="State and persistence">5</a></li>
+    <li><a href="../06-the-domain-data-and-time/index.html" title="The domain: data and time">6</a></li>
+    <li><a href="../07-the-two-task-flows/index.html" title="The two task flows">7</a></li>
+    <li><a href="../08-styling-and-the-design-system/index.html" title="Styling and the design system">8</a></li>
+    <li><a href="../09-motion-and-scroll/index.html" title="Motion and scroll">9</a></li>
+    <li><a href="../10-the-3d-scene/index.html" aria-current="page" title="The 3D scene">10</a></li>
+    <li><a href="../11-quality-security-access-tests/index.html" title="Quality: security, access, tests">11</a></li>
+  </ol>
+
+  <!-- ============================================================ 10.1 -->
+  <h2><span class="sec">10.1</span>3D rendering in one diagram</h2>
+
+  <p>Browsers draw 3D through <dfn>WebGL</dfn>, an interface to the graphics card (GPU). WebGL itself is very low level: you upload triangles and small GPU programs called <dfn>shaders</dfn>, and issue draw commands. <strong>three.js</strong> wraps it in a friendlier model, the <dfn>scene graph</dfn>:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 300" role="img" aria-labelledby="f101t">
+      <title id="f101t">The rendering pipeline. A scene graph of meshes (each a geometry plus a material), lights and a camera is handed to the renderer every frame. The renderer issues draw calls to the GPU, which runs vertex shaders to position triangles and fragment shaders to colour pixels, and writes the result to the canvas.</title>
+      <rect x="20" y="20" width="300" height="250" rx="14" class="box"/>
+      <text x="40" y="50" class="c">Scene graph</text>
+      <rect x="40" y="66" width="260" height="70" rx="10" class="box"/>
+      <text x="56" y="92" class="h">Mesh</text>
+      <text x="56" y="114" class="s">= Geometry (triangles) + Material</text>
+      <text x="56" y="130" class="s">   (colour, roughness, metalness)</text>
+      <rect x="40" y="146" width="125" height="52" rx="10" class="box"/>
+      <text x="56" y="178" class="h">Lights</text>
+      <rect x="175" y="146" width="125" height="52" rx="10" class="box"/>
+      <text x="191" y="178" class="h">Camera</text>
+      <text x="40" y="226" class="s">objects nest: a group of meshes</text>
+      <text x="40" y="244" class="s">moves together, like a DOM tree</text>
+
+      <rect x="370" y="80" width="170" height="130" rx="14" class="box lib"/>
+      <text x="390" y="112" class="h">Renderer</text>
+      <text x="390" y="136" class="s">three.js walks the</text>
+      <text x="390" y="154" class="s">graph, sorts, culls,</text>
+      <text x="390" y="172" class="s">issues draw calls</text>
+
+      <rect x="590" y="40" width="200" height="210" rx="14" class="box plat"/>
+      <text x="610" y="70" class="h">GPU</text>
+      <rect x="610" y="86" width="160" height="62" rx="10" class="box plat"/>
+      <text x="624" y="112" class="s">vertex shader:</text>
+      <text x="624" y="132" class="s">where is each corner?</text>
+      <rect x="610" y="164" width="160" height="62" rx="10" class="box plat"/>
+      <text x="624" y="190" class="s">fragment shader:</text>
+      <text x="624" y="210" class="s">what colour is each pixel?</text>
+      <path d="M690 148 V162" class="wire plat"/>
+
+      <rect x="840" y="100" width="100" height="90" rx="12" class="box focus"/>
+      <text x="890" y="140" text-anchor="middle" class="h">&lt;canvas&gt;</text>
+      <text x="890" y="162" text-anchor="middle" class="s">one frame</text>
+
+      <path d="M320 145 H368" class="wire"/>
+      <path d="M540 145 H588" class="wire"/>
+      <text x="564" y="135" text-anchor="middle" class="s">draw</text>
+      <path d="M790 145 H838" class="wire"/>
+      <path d="M890 190 C890 290 160 300 160 272" class="wire focus dash"/>
+      <text x="520" y="292" text-anchor="middle" class="s t-bib">about 60 times a second: update the graph, render again</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 10.1.</b> The rendering pipeline. Every frame, the renderer turns the scene graph into <dfn>draw calls</dfn>, one per mesh, roughly. Each draw call has a fixed overhead, so the number of draw calls, not just the number of triangles, decides how fast a scene runs.</figcaption>
+  </figure>
+
+  <p>Materials in Topane are mostly <code>MeshStandardMaterial</code>, a <dfn>physically based</dfn> material: you describe a surface by its colour, <em>roughness</em> (matte turf, satin goalposts) and <em>metalness</em>, and the shader works out how light reflects off it. That is why the scene looks plausible under floodlights without anyone painting highlights by hand.</p>
+
+  <!-- ============================================================ 10.2 -->
+  <h2><span class="sec">10.2</span>React Three Fiber: JSX for the scene graph</h2>
+
+  <p>Building a scene graph with plain three.js means a lot of <code>new Mesh(…)</code>, <code>scene.add(…)</code> and manual clean-up. <strong>React Three Fiber</strong> (R3F) is a <em>React renderer</em>: where <code>react-dom</code> turns your components into DOM elements, R3F turns them into three.js objects. Everything from Lecture 3 (components, props, state, effects) works unchanged.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 250" role="img" aria-labelledby="f102t">
+      <title id="f102t">On the left, JSX for the ball: a group containing a mesh with a sphere geometry and a standard material. R3F turns each element into the matching three.js object: new Group, new Mesh, new SphereGeometry with the args, new MeshStandardMaterial with the props. useFrame runs code every frame without re-rendering React.</title>
+      <rect x="20" y="20" width="400" height="210" rx="14" class="box"/>
+      <text x="40" y="48" class="s">what you write (PitchScene.tsx, Ball)</text>
+      <text x="40" y="80" class="m">&lt;group ref={groupRef} position={[0, R, 0]}&gt;</text>
+      <text x="40" y="104" class="m">  &lt;mesh castShadow&gt;</text>
+      <text x="40" y="128" class="m">    &lt;sphereGeometry args={[R, 40, 28]} /&gt;</text>
+      <text x="40" y="152" class="m">    &lt;meshStandardMaterial roughness={0.38} /&gt;</text>
+      <text x="40" y="176" class="m">  &lt;/mesh&gt;</text>
+      <text x="40" y="200" class="m">&lt;/group&gt;</text>
+
+      <rect x="470" y="90" width="120" height="70" rx="12" class="box lib"/>
+      <text x="530" y="122" text-anchor="middle" class="h">R3F</text>
+      <text x="530" y="142" text-anchor="middle" class="s">reconciler</text>
+
+      <rect x="640" y="20" width="300" height="210" rx="14" class="box plat"/>
+      <text x="660" y="48" class="s">what three.js receives</text>
+      <text x="660" y="80" class="m">new Group()  .position.set(0, R, 0)</text>
+      <text x="660" y="104" class="m">new Mesh()  .castShadow = true</text>
+      <text x="660" y="128" class="m">new SphereGeometry(R, 40, 28)</text>
+      <text x="660" y="152" class="m">new MeshStandardMaterial()</text>
+      <text x="660" y="176" class="m">  .roughness = 0.38</text>
+      <text x="660" y="204" class="s">added, updated and disposed for you</text>
+      <path d="M420 125 H468" class="wire"/>
+      <path d="M590 125 H638" class="wire"/>
+    </svg>
+    </div>
+    <figcaption><b>Figure 10.2.</b> R3F maps lower-case JSX tags to three.js classes (<code>&lt;sphereGeometry&gt;</code> is <code>SphereGeometry</code>), <code>args</code> to constructor arguments, and other props to properties. Dashes reach into nested properties: <code>shadow-mapSize</code> sets <code>light.shadow.mapSize</code>.</figcaption>
+  </figure>
+
+  <h3>Two hooks you need</h3>
+  <ul>
+    <li><strong><code>useFrame((state, delta) =&gt; …)</code></strong> registers a function that runs every frame, inside the render loop. This is where animation happens, by <em>mutating</em> three.js objects directly (<code>camera.position.copy(…)</code>). Calling <code>setState</code> here would re-render React 60 times a second; mutating does not re-render at all. It is the ref idea from Lecture 3, applied to a whole scene.</li>
+    <li><strong><code>useThree((s) =&gt; s.gl)</code></strong> gives access to the renderer, scene, camera and canvas size, with the same selector pattern as the Zustand store.</li>
+  </ul>
+
+  <!-- ============================================================ 10.3 -->
+  <h2><span class="sec">10.3</span>Fitting a 3D scene into a web page</h2>
+
+  <p>Before looking inside the scene, look at how <code>Home</code> hosts it, because that is where most of the robustness lives. The scene sits in a <code>position: fixed</code> layer behind everything, and its life goes through several states:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 330" role="img" aria-labelledby="f103t">
+      <title id="f103t">States of the home page background. Without WebGL, only the SVG poster shows. With WebGL, the scene chunk loads while the poster shows; on the first rendered frame the canvas fades in and runs. When the content sheet covers it or the tab is hidden, the frame loop is set to never; when uncovered it runs again. If the GPU context is lost, it falls back to the poster.</title>
+      <rect x="20" y="130" width="170" height="80" rx="14" class="box"/>
+      <text x="38" y="160" class="h">Poster only</text>
+      <text x="38" y="182" class="s">SVG pitch in CSS 3D</text>
+      <text x="38" y="198" class="s">perspective</text>
+
+      <rect x="270" y="30" width="190" height="80" rx="14" class="box ghost"/>
+      <text x="288" y="60" class="h">Loading</text>
+      <text x="288" y="82" class="s">chunk downloading,</text>
+      <text x="288" y="98" class="s">canvas at opacity 0</text>
+
+      <rect x="540" y="30" width="190" height="80" rx="14" class="box focus"/>
+      <text x="558" y="60" class="h">Live</text>
+      <text x="558" y="82" class="m">frameloop='always'</text>
+      <text x="558" y="98" class="s">canvas at opacity 1</text>
+
+      <rect x="780" y="30" width="160" height="80" rx="14" class="box"/>
+      <text x="798" y="60" class="h">Paused</text>
+      <text x="798" y="82" class="m">frameloop='never'</text>
+      <text x="798" y="98" class="s">last frame stays</text>
+
+      <path d="M190 150 C230 150 230 70 268 70" class="wire"/>
+      <text x="200" y="100" class="s">WebGL OK</text>
+      <path d="M460 70 H538" class="wire focus"/>
+      <text x="499" y="60" text-anchor="middle" class="s">first frame</text>
+      <path d="M730 60 H778" class="wire"/>
+      <path d="M778 88 H732" class="wire"/>
+      <text x="755" y="140" text-anchor="middle" class="s">covered, or</text>
+      <text x="755" y="156" text-anchor="middle" class="s">tab hidden</text>
+      <path d="M635 110 C635 230 300 250 192 190" class="wire mute dash"/>
+      <text x="420" y="250" class="s">webglcontextlost → onContextLost()</text>
+
+      <text x="105" y="250" text-anchor="middle" class="s">no WebGL at all:</text>
+      <text x="105" y="268" text-anchor="middle" class="s">stays here, page still works</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 10.3.</b> The life of the hero background. The poster is always mounted underneath, so every failure path, whether no WebGL, a slow download or a lost GPU context, degrades to a still drawing rather than a black hole.</figcaption>
+  </figure>
+
+<figure class="code"><figcaption><span class="path">src/pages/Home.tsx</span><span>lines 174–201, abridged</span></figcaption><pre>const showScene = webgl &amp;&amp; !contextLost;
+const <mark>running</mark> = showScene &amp;&amp; !covered &amp;&amp; !hidden;
+
+&lt;div className="fixed inset-0 z-0" role="img" aria-label="A floodlit five-a-side pitch at night …"&gt;
+  &lt;ScenePoster /&gt;                                            <i>// always there, underneath</i>
+  {showScene &amp;&amp; (
+    &lt;div className={`… transition-opacity duration-700 ${<mark>ready ? 'opacity-100' : 'opacity-0'</mark>}`}&gt;
+      &lt;Suspense fallback={null}&gt;
+        &lt;PitchScene progress={progress} paused={paused} reduced={reduced} running={running}
+          onFirstFrame={() =&gt; setReady(true)} onContextLost={() =&gt; setContextLost(true)} /&gt;
+      &lt;/Suspense&gt;
+    &lt;/div&gt;
+  )}
+&lt;/div&gt;</pre></figure>
+
+  <p>Notice the <code>role="img"</code> and long <code>aria-label</code> on the container. To a screen reader, the whole 3D scene is one image with a description of what it shows, including what happens as you scroll. And notice <code>onFirstFrame</code>: the canvas fades in only after it has actually drawn something, never as an empty black rectangle.</p>
+
+  <!-- ============================================================ 10.4 -->
+  <h2><span class="sec">10.4</span>What is in the scene</h2>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 430" role="img" aria-labelledby="f104t">
+      <title id="f104t">The scene tree. Canvas contains NightEnvironment, AdaptiveResolution, the Rig and PostEffects. The Rig contains fog, lighting with a hemisphere light, four floodlights of which two cast shadows and a rim light, three ground planes, instanced grass tufts, two stands, two goals, four floodlight masts, the players and the ball.</title>
+      <rect x="20" y="180" width="140" height="60" rx="12" class="box lib"/>
+      <text x="38" y="208" class="h">&lt;Canvas&gt;</text>
+      <text x="38" y="226" class="s">renderer, scene</text>
+
+      <rect x="210" y="40" width="200" height="44" rx="10" class="box"/><text x="226" y="67">NightEnvironment</text>
+      <rect x="210" y="100" width="200" height="44" rx="10" class="box"/><text x="226" y="127">AdaptiveResolution</text>
+      <rect x="210" y="188" width="200" height="44" rx="10" class="box focus"/><text x="226" y="215" class="h">Rig</text>
+      <rect x="210" y="340" width="200" height="44" rx="10" class="box"/><text x="226" y="367">PostEffects</text>
+      <path d="M160 210 C185 210 185 62 208 62" class="wire"/>
+      <path d="M160 210 C185 210 185 122 208 122" class="wire"/>
+      <path d="M160 210 H208" class="wire"/>
+      <path d="M160 210 C185 210 185 362 208 362" class="wire"/>
+
+      <g>
+        <rect x="470" y="14" width="470" height="34" rx="8" class="box"/><text x="486" y="36" class="s"><tspan style="fill:var(--chalk)">fog</tspan>  exponential, night blue</text>
+        <rect x="470" y="54" width="470" height="34" rx="8" class="box"/><text x="486" y="76" class="s"><tspan style="fill:var(--chalk)">Lighting</tspan>  sky/ground hemisphere · 4 floodlights (2 cast shadows) · blue rim</text>
+        <rect x="470" y="94" width="470" height="34" rx="8" class="box"/><text x="486" y="116" class="s"><tspan style="fill:var(--chalk)">ground</tspan>  far plane · grass run-off · the painted pitch</text>
+        <rect x="470" y="134" width="470" height="34" rx="8" class="box data"/><text x="486" y="156" class="s"><tspan style="fill:var(--chalk)">TurfTufts</tspan>  16,000 instanced grass tufts (7,000 on touch devices)</text>
+        <rect x="470" y="174" width="470" height="34" rx="8" class="box data"/><text x="486" y="196" class="s"><tspan style="fill:var(--chalk)">Stands ×2</tspan>  terrace mesh + instanced seats, home/away colours</text>
+        <rect x="470" y="214" width="470" height="34" rx="8" class="box"/><text x="486" y="236" class="s"><tspan style="fill:var(--chalk)">Goals ×2</tspan>  posts, crossbar, frame, woven net textures</text>
+        <rect x="470" y="254" width="470" height="34" rx="8" class="box"/><text x="486" y="276" class="s"><tspan style="fill:var(--chalk)">Floodlights</tspan>  4 masts, lamp banks brighter than white, halo sprites</text>
+        <rect x="470" y="294" width="470" height="34" rx="8" class="box data"/><text x="486" y="316" class="s"><tspan style="fill:var(--chalk)">Players</tspan>  10 players in 2 merged meshes + instanced contact shadows</text>
+        <rect x="470" y="334" width="470" height="34" rx="8" class="box focus"/><text x="486" y="356" class="s"><tspan style="fill:var(--chalk)">Ball</tspan>  sphere + 12 pentagon caps; the only thing that moves</text>
+      </g>
+      <path d="M410 210 C440 210 440 31 468 31" class="wire mute"/>
+      <path d="M410 210 C440 210 440 71 468 71" class="wire mute"/>
+      <path d="M410 210 C440 210 440 111 468 111" class="wire mute"/>
+      <path d="M410 210 C440 210 440 151 468 151" class="wire mute"/>
+      <path d="M410 210 C440 210 440 191 468 191" class="wire mute"/>
+      <path d="M410 210 C440 210 440 231 468 231" class="wire mute"/>
+      <path d="M410 210 C440 210 440 271 468 271" class="wire mute"/>
+      <path d="M410 210 C440 210 440 311 468 311" class="wire mute"/>
+      <path d="M410 210 C440 210 440 351 468 351" class="wire mute"/>
+      <text x="470" y="404" class="s">green rows are instanced or merged: many objects, very few draw calls (section 10.6)</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 10.4.</b> The scene as a component tree. <code>Rig</code> is the heart: it holds the camera logic in its <code>useFrame</code> and renders everything you see. Note the frozen moment: a slide tackle on the centre spot, everyone closing in, one away player appealing for a foul.</figcaption>
+  </figure>
+
+  <!-- ============================================================ 10.5 -->
+  <h2><span class="sec">10.5</span>Nothing is downloaded: everything is generated</h2>
+
+  <p>Most 3D sites download model files and texture images made in tools such as Blender. Topane downloads none. Every surface is computed when the scene starts:</p>
+
+  <h3>Textures painted on a canvas</h3>
+  <p><code>three/textures.ts</code> creates ordinary 2D <code>&lt;canvas&gt;</code> elements, paints them with the 2D drawing API, and hands them to three.js as <code>CanvasTexture</code>s. The pitch map alone is drawn at about 2 cm per pixel: mown stripes in alternating greens, worn goalmouths, grass blades, rubber crumb, and painted lines scuffed through to the turf, plus a matching roughness map so the paint is a little shinier than the grass.</p>
+
+<figure class="code"><figcaption><span class="path">src/three/textures.ts</span><span>lines 14–24</span></figcaption><pre><i>/** Small deterministic generator so the turf is identical on every load. */</i>
+function <mark>mulberry32</mark>(seed: number): () =&gt; number {
+  let a = seed;
+  return () =&gt; {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a &gt;&gt;&gt; 15), 1 | a);
+    t = (t + Math.imul(t ^ (t &gt;&gt;&gt; 7), 61 | t)) ^ t;
+    return ((t ^ (t &gt;&gt;&gt; 14)) &gt;&gt;&gt; 0) / 4294967296;
+  };
+}</pre></figure>
+
+  <p>Thousands of "random" blades are scattered, but from a <dfn>seeded</dfn> generator, the same idea as the hash in Lecture 6. Same seed, same sequence, same turf on every visit.</p>
+
+  <h3>Players built from primitives</h3>
+  <p>Each footballer in <code>three/players.ts</code> is a jointed figure assembled from boxes, cylinders, spheres and rounded boxes. A <dfn>pose</dfn> (run, sprint, slide, keeper, appeal…) bends a simple skeleton of hips, knees, shoulders, elbows, spine and neck. The figure is then lowered until its lowest point touches the grass, and every part is baked into one shared geometry with its colour stored per vertex. The tests check that every pose really does stand on the turf:</p>
+
+<figure class="code"><figcaption><span class="path">src/three/players.test.ts</span><span>lines 20–31, abridged</span></figcaption><pre>it('builds every pose into one coloured buffer, standing on the turf', () =&gt; {
+  for (const pose of POSE_NAMES) {
+    const body = buildPlayerBodies([{ ...base, pose, … }], KITS, '#f5c04a', 1);
+    …
+    body.computeBoundingBox();
+    <i>// Lowest point within 3 cm of the ground: nothing floats, nothing sinks.</i>
+    <mark>expect(Math.abs(body.boundingBox?.min.y ?? 1), pose).toBeLessThan(0.03);</mark>
+  }
+});</pre></figure>
+
+  <p>Shirt numbers use a <dfn>texture atlas</dfn>: all ten numbers are painted once onto one canvas in a 5-by-2 grid, and each player's chest and back is a small square whose texture coordinates point at the right cell.</p>
+
+  <aside class="note">
+    <span class="who">Why generate rather than download?</span>
+    No asset pipeline to maintain, nothing extra for the security policy to allow, a look that is exactly reproducible, and parameters you can change in code: kit colours, poses and positions are all data in <code>PitchScene.tsx</code>.
+  </aside>
+
+  <!-- ============================================================ 10.6 -->
+  <h2><span class="sec">10.6</span>Draw calls, merging and instancing</h2>
+
+  <p>Recall from Figure 10.1 that each mesh costs at least one draw call. If each of the ten players were dozens of separate meshes (head, eyes, arms, boots, studs), the scene would issue hundreds of draw calls for the players alone. The CPU overhead of that, not the triangle count, would slow down a phone. Two techniques fix it:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 260" role="img" aria-labelledby="f105t">
+      <title id="f105t">Three ways to draw many things. Separate meshes cost one draw call each. Merging bakes many different parts into one geometry: all ten players' bodies become one draw call. Instancing draws one shape many times with different positions and colours: all the seats in a stand, or sixteen thousand grass tufts, in one draw call.</title>
+      <rect x="20" y="20" width="290" height="220" rx="14" class="box ghost"/>
+      <text x="40" y="50" class="h t-mute">Naive: one mesh per part</text>
+      <g class="rule"><rect x="44" y="70" width="18" height="18" rx="3" class="box"/><rect x="70" y="70" width="18" height="18" rx="3" class="box"/><rect x="96" y="70" width="18" height="18" rx="3" class="box"/><rect x="122" y="70" width="18" height="18" rx="3" class="box"/><rect x="148" y="70" width="18" height="18" rx="3" class="box"/><rect x="174" y="70" width="18" height="18" rx="3" class="box"/><rect x="200" y="70" width="18" height="18" rx="3" class="box"/><rect x="226" y="70" width="18" height="18" rx="3" class="box"/><rect x="252" y="70" width="18" height="18" rx="3" class="box"/>
+      <rect x="44" y="96" width="18" height="18" rx="3" class="box"/><rect x="70" y="96" width="18" height="18" rx="3" class="box"/><rect x="96" y="96" width="18" height="18" rx="3" class="box"/><rect x="122" y="96" width="18" height="18" rx="3" class="box"/><rect x="148" y="96" width="18" height="18" rx="3" class="box"/><rect x="174" y="96" width="18" height="18" rx="3" class="box"/><rect x="200" y="96" width="18" height="18" rx="3" class="box"/><rect x="226" y="96" width="18" height="18" rx="3" class="box"/><rect x="252" y="96" width="18" height="18" rx="3" class="box"/></g>
+      <text x="40" y="146" class="s">every head, arm, boot and stud</text>
+      <text x="40" y="164" class="s">is its own draw call</text>
+      <text x="40" y="214" class="c t-mute">hundreds</text>
+
+      <rect x="335" y="20" width="290" height="220" rx="14" class="box data"/>
+      <text x="355" y="50" class="h">Merging</text>
+      <rect x="360" y="70" width="240" height="44" rx="10" class="box data"/>
+      <text x="376" y="97" class="s">all 10 bodies, one geometry</text>
+      <text x="355" y="146" class="s">different shapes baked together;</text>
+      <text x="355" y="164" class="s">colour and roughness stored per vertex</text>
+      <text x="355" y="214" class="c t-turf">2 calls</text>
+      <text x="460" y="214" class="s">bodies + numbers</text>
+
+      <rect x="650" y="20" width="290" height="220" rx="14" class="box data"/>
+      <text x="670" y="50" class="h">Instancing</text>
+      <g><circle cx="690" cy="88" r="7" class="box data"/><circle cx="712" cy="88" r="7" class="box data"/><circle cx="734" cy="88" r="7" class="box data"/><circle cx="756" cy="88" r="7" class="box data"/><circle cx="778" cy="88" r="7" class="box data"/><circle cx="800" cy="88" r="7" class="box data"/><circle cx="822" cy="88" r="7" class="box data"/><circle cx="844" cy="88" r="7" class="box data"/><circle cx="866" cy="88" r="7" class="box data"/><circle cx="888" cy="88" r="7" class="box data"/></g>
+      <text x="670" y="146" class="s">one shape drawn N times, each with</text>
+      <text x="670" y="164" class="s">its own position and colour</text>
+      <text x="670" y="214" class="c t-turf">1 call</text>
+      <text x="740" y="214" class="s">per stand, per tuft field</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 10.5.</b> Merging suits many <em>different</em> shapes that never move independently (the frozen players). Instancing suits many copies of the <em>same</em> shape (seats, grass tufts, the soft contact shadows under each boot).</figcaption>
+  </figure>
+
+<figure class="code"><figcaption><span class="path">src/three/PitchScene.tsx</span><span>lines 257–275, abridged</span></figcaption><pre>function Players() {
+  <i>// The whole squad is baked into one body buffer and one number buffer, so it is drawn in two calls.</i>
+  const bodies = useMemo(() =&gt; <mark>buildPlayerBodies</mark>(ROSTER, KITS, KEEPER, PLAYER_SCALE), []);
+  const numbers = useMemo(() =&gt; buildShirtNumbers(ROSTER, PLAYER_SCALE), []);
+  const material = useMemo(() =&gt; <mark>withAttributeRoughness</mark>(new MeshStandardMaterial({ vertexColors: true, roughness: 1 })), []);
+  useEffect(() =&gt; () =&gt; { bodies.dispose(); numbers.dispose(); atlas?.dispose(); material.dispose(); }, […]);
+  return (
+    &lt;&gt;
+      &lt;mesh geometry={bodies} material={material} castShadow receiveShadow /&gt;
+      &lt;mesh geometry={numbers}&gt; … &lt;/mesh&gt;
+    &lt;/&gt;
+  );
+}</pre></figure>
+
+  <p>One merged mesh can only have one material, yet skin should be softer than kit fabric and boots glossier than both. <code>withAttributeRoughness</code> solves this with a small shader patch: it hooks <code>onBeforeCompile</code>, adds a per-vertex <code>aRoughness</code> attribute to three.js's standard shader, and multiplies the material's roughness by it. That way one material still gives each body part its own finish.</p>
+
+  <div class="trap">
+    <span class="label">A common trap</span>
+    <p>GPU memory is not garbage-collected. When a component that created a geometry, material or texture unmounts, those must be <code>dispose()</code>d, or they stay on the graphics card. Every <code>useMemo</code> that creates a three.js resource in <code>PitchScene.tsx</code> is paired with a <code>useEffect</code> cleanup that disposes it. Navigate away from Home and back a dozen times, and memory stays flat.</p>
+  </div>
+
+  <!-- ============================================================ 10.7 -->
+  <h2><span class="sec">10.7</span>The camera rig</h2>
+
+  <p>Now the moment the whole home page is built around. Every frame, <code>Rig</code>'s <code>useFrame</code> turns the scroll progress from Lecture 9 into a camera position, a point to look at, and a ball position:</p>
+
+<figure class="code"><figcaption><span class="path">src/three/PitchScene.tsx</span><span>lines 630–695, abridged</span></figcaption><pre>useFrame((state, delta) =&gt; {
+  const dt = Math.min(delta, 0.05);
+  const target = reduced ? 0 : clamp(<mark>progress.current</mark>, 0, 1);      <i>// written by ScrollTrigger</i>
+  eased.current = MathUtils.<mark>damp</mark>(eased.current, target, 5, dt);  <i>// smooth out scroll jumps</i>
+  const p = eased.current;
+  const k = <mark>p * p * (3 - 2 * p)</mark>;                                  <i>// smoothstep: ease in and out</i>
+
+  <i>// Quadratic curve: start -&gt; mid -&gt; end.</i>
+  scratch.b.lerpVectors(start, mid, k);
+  scratch.pos.lerpVectors(mid, END, k);
+  scratch.pos.<mark>lerpVectors(scratch.b, scratch.pos, k)</mark>;            <i>// a quadratic Bézier</i>
+  … idle drift, portrait or landscape path, nav-bar guardrail …
+  camera.position.copy(scratch.pos);
+  camera.lookAt(scratch.look);
+
+  <i>// The shot: the ball leaves the tackle on the centre spot and arcs into the back of the far net.</i>
+  const shot = smoothstep(p, 0.28, 0.96);
+  const lift = Math.sin(shot * Math.PI) * 2.2;
+  ball.position.set(shot * (GOAL_X + 0.9), BALL_R + lift, shot * 0.9);
+});</pre></figure>
+
+  <p>Three pieces of maths are layered here, each solving one problem:</p>
+  <ol>
+    <li><strong>Damping</strong> moves <code>eased</code> a fraction of the way towards <code>target</code> each frame, frame-rate independently. A fast flick of the wheel becomes a smooth glide.</li>
+    <li><strong>Smoothstep</strong>, <code>k = p²(3 − 2p)</code>, reshapes 0 to 1 so the move starts and ends gently instead of at constant speed.</li>
+    <li><strong>A quadratic Bézier</strong>: interpolate start→mid and mid→end, then interpolate between those two results. The camera follows a smooth curve that bends towards <code>mid</code> without passing through it, swooping rather than travelling in a straight line.</li>
+  </ol>
+
+  <p>Drag the slider to play the shot. This is the landscape path, computed with the same constants as the app:</p>
+
+  <figure class="board wide">
+    <div class="rig">
+      <div class="controls" style="gap:14px">
+        <label for="rig-p" style="white-space:nowrap">Scroll progress</label>
+        <input id="rig-p" type="range" min="0" max="1" step="0.005" value="0" style="flex:1;min-width:180px">
+        <button type="button" class="btn" id="rig-play">Play</button>
+      </div>
+      <div class="rig-views">
+        <figure><svg class="fig" id="top" viewBox="0 0 440 390" aria-label="Top view of the camera path"></svg><figcaption>From above. Pitch 44 × 27 m. Camera in orange, look target in blue, ball in white.</figcaption></figure>
+        <figure><svg class="fig" id="side" viewBox="0 0 440 390" aria-label="Side view of the camera path"></svg><figcaption>From the side. Height against distance from the halfway line. Grass tufts are drawn only below 9 m.</figcaption></figure>
+      </div>
+      <div class="rig-read">
+        <div><span>p (eased)</span><b id="r-p">0.000</b></div>
+        <div><span>k = smoothstep(p)</span><b id="r-k">0.000</b></div>
+        <div><span>camera height</span><b id="r-y">23.0 m</b></div>
+        <div><span>shot = smoothstep(p, .28, .96)</span><b id="r-s">0.000</b></div>
+        <div><span>camera position</span><b id="r-c">0, 23, 33</b></div>
+        <div><span>ball position</span><b id="r-b">0, 0.3, 0</b></div>
+        <div><span>grass tufts</span><b id="r-t">hidden</b></div>
+        <div><span>shadow maps</span><b id="r-sh">not redrawn</b></div>
+      </div>
+    </div>
+    <figcaption><b>Figure 10.6.</b> A working model of the camera rig. Watch three things: the camera's curved path (the Bézier), how slowly it starts and finishes (smoothstep), and how the ball does not move until 28% of the way through, so the camera has dropped before the shot begins.</figcaption>
+  </figure>
+
+  <h3>Details that make it robust</h3>
+  <ul>
+    <li><strong>Two paths.</strong> On a landscape screen the camera watches from the touchline. On a portrait phone that framing would crop the pitch, so it uses a second path from behind a goal, looking along the length of the pitch.</li>
+    <li><strong>A guardrail.</strong> Each frame the rig projects the far edge of the pitch to the screen. If it would slide under the navigation bar, the camera's view is shifted down by exactly the overlap with <code>setViewOffset</code>.</li>
+    <li><strong>Idle drift.</strong> At the top of the page the camera sways gently on a sine wave, multiplied by <code>(1 − k)</code> so it fades out as you scroll. The "Pause camera" button and reduced motion both stop it.</li>
+  </ul>
+
+  <!-- ============================================================ 10.8 -->
+  <h2><span class="sec">10.8</span>Light, atmosphere and the final image</h2>
+
+  <p>A convincing night match depends more on lighting than on models. The scene combines:</p>
+  <ul>
+    <li>a <strong>hemisphere light</strong>: cool midnight blue from above, a green bounce from the turf below;</li>
+    <li><strong>four floodlights</strong>, one per corner mast. Only the two on one diagonal cast shadows; the other pair are weaker fills. The comment explains why: if all four were equal, they would "light each other's shadows away". With two shadow casters, every player gets two crossing shadows, just as under real floodlights;</li>
+    <li>a cold <strong>rim light</strong> from behind the far stand that edges the players and goal frames;</li>
+    <li><strong>exponential fog</strong> in the night colour, so distant ground fades into the sky;</li>
+    <li>a dim, blue-tinted <strong>environment map</strong>, prefiltered once with PMREM, so painted metal and plastic pick up believable reflections.</li>
+  </ul>
+
+  <p>The finished frame then goes through <dfn>post-processing</dfn>, a chain of full-screen passes:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 170" role="img" aria-labelledby="f107t">
+      <title id="f107t">Post-processing chain: the scene renders into a multisampled half-float target, then a bloom pass at half resolution makes the lamps glow, then the output pass applies ACES filmic tone mapping and sRGB conversion before the canvas.</title>
+      <rect x="20" y="40" width="200" height="90" rx="12" class="box"/>
+      <text x="38" y="68" class="h">RenderPass</text>
+      <text x="38" y="90" class="s">scene into a half-float,</text>
+      <text x="38" y="108" class="s">2× multisampled target</text>
+      <rect x="270" y="40" width="220" height="90" rx="12" class="box focus"/>
+      <text x="288" y="68" class="h">Bloom (half resolution)</text>
+      <text x="288" y="90" class="s">pixels brighter than 0.85</text>
+      <text x="288" y="108" class="s">bleed light: the lamp glow</text>
+      <rect x="540" y="40" width="220" height="90" rx="12" class="box"/>
+      <text x="558" y="68" class="h">OutputPass</text>
+      <text x="558" y="90" class="s">ACES filmic tone mapping,</text>
+      <text x="558" y="108" class="s">exposure 1.1, then sRGB</text>
+      <rect x="810" y="40" width="130" height="90" rx="12" class="box plat"/>
+      <text x="828" y="80" class="h">canvas</text>
+      <path d="M220 85 H268" class="wire"/><path d="M490 85 H538" class="wire"/><path d="M760 85 H808" class="wire"/>
+      <text x="480" y="160" text-anchor="middle" class="s">PostEffects takes over rendering with useFrame(…, 1): priority 1 runs after the camera rig moves</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 10.7.</b> The post-processing chain. The half-float target lets highlights exceed pure white, so the lamp banks, deliberately coloured <code>[3.2, 3.0, 2.6]</code>, are bright enough for the bloom to catch. Tone mapping then compresses that range for the screen.</figcaption>
+  </figure>
+
+  <!-- ============================================================ 10.9 -->
+  <h2><span class="sec">10.9</span>The performance budget</h2>
+
+  <p>None of the above matters if the page stutters. Here is every technique the scene uses to stay fast, which together make a useful checklist for any WebGL work:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Technique</th><th>Where</th><th>Saves</th></tr></thead>
+      <tbody>
+        <tr><td>Load the code late</td><td><code>lazy(import(…))</code> in Home</td><td>979 kB off the first load (Lecture 2)</td></tr>
+        <tr><td>Stop when unseen</td><td><code>frameloop</code>: <code>'never'</code> when covered or hidden</td><td>All GPU work while you read the page</td></tr>
+        <tr><td>Render on demand under reduced motion</td><td><code>frameloop='demand'</code></td><td>Continuous rendering of a still image</td></tr>
+        <tr><td>Shadows only when something moves</td><td><code>shadowMap.autoUpdate = false</code>; redrawn while the ball moves, plus 30 warm-up frames</td><td>The most expensive pass, most frames</td></tr>
+        <tr><td>Lighter tier on touch devices</td><td><code>TIER</code>: smaller shadow maps, 7,000 tufts, lower pixel ratio</td><td>Phone GPU time</td></tr>
+        <tr><td>Cap the pixel ratio</td><td><code>dpr={[1, TIER.dpr]}</code>: 1.75, or 1.5 on touch devices</td><td>On a 3× phone screen, a quarter of the pixels</td></tr>
+        <tr><td>Adapt resolution to frame rate</td><td><code>AdaptiveResolution</code>: drop 0.25 when under 57 fps, raise when over 80</td><td>Keeps a slow GPU smooth</td></tr>
+        <tr><td>Bloom at half size</td><td><code>LightBloomPass</code></td><td>Three quarters of the bloom pixels</td></tr>
+        <tr><td>Skip invisible detail</td><td>Tufts hidden when the camera is above 9 m</td><td>16,000 instances in the aerial shot</td></tr>
+        <tr><td>Merge and instance</td><td>Players, seats, tufts, contact shadows</td><td>Hundreds of draw calls</td></tr>
+        <tr><td>Reuse scratch vectors</td><td><code>scratch</code> in Rig</td><td>Garbage collection pauses mid-animation</td></tr>
+        <tr><td>Dispose on unmount</td><td>Every <code>useMemo</code>'d resource</td><td>GPU memory leaks</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>The cheapest frame is the one you never render. Of all the techniques above, the two that save the most are the ones that do nothing at all: loading late, and stopping when no one can see the scene.</p>
+  </div>
+
+  <div class="try">
+    <span class="label">Try it yourself</span>
+    <p>Open the app's home page with developer tools on the <strong>Performance</strong> panel (or with the frame-rate meter from the Rendering panel turned on). Scroll until the "Pitches near you" sheet covers the scene, and watch GPU activity drop to almost nothing. Switch to another browser tab and back. Then, in <code>PitchScene.tsx</code>, find the <code>LITE</code> constant and read the comment above it: which device property decides the tier, and why that one?</p>
+  </div>
+
+  <!-- ============================================================ recall -->
+  <section class="recall" aria-labelledby="recall-h">
+    <h2 id="recall-h"><span class="sec">Before the next lecture</span>Check your understanding</h2>
+
+    <details><summary>What is a draw call, and why can it matter more than triangle count?</summary>
+      <div><p>A command from the CPU telling the GPU to draw one mesh with one material. Each has a fixed CPU overhead, so a scene of many small meshes can be slow even with few triangles. Merging and instancing cut the count.</p></div></details>
+
+    <details><summary>Why does the camera move by mutating <code>camera.position</code> in <code>useFrame</code> instead of using React state?</summary>
+      <div><p>State would re-render the React tree up to 60 times a second for no benefit. <code>useFrame</code> runs inside the render loop and changes three.js objects directly, which costs nothing on the React side.</p></div></details>
+
+    <details><summary>List three situations in which the home page shows the SVG poster instead of the live scene.</summary>
+      <div><p>When the browser has no WebGL; while the scene chunk is still loading (the canvas is at opacity 0 until the first frame); and after the GPU context is lost, which triggers <code>onContextLost</code>.</p></div></details>
+
+    <details><summary>When would you merge geometry, and when would you instance it?</summary>
+      <div><p>Merge many different shapes that do not move independently, such as the frozen players' body parts. Instance many copies of one shape with different transforms or colours, such as seats and grass tufts.</p></div></details>
+
+    <details><summary>Explain what <code>k = p * p * (3 - 2 * p)</code> and the double <code>lerpVectors</code> each contribute to the camera move.</summary>
+      <div><p>Smoothstep makes the move start and end slowly instead of at constant speed. Interpolating start→mid and mid→end, then between the two, traces a quadratic Bézier, so the camera follows a curve that bends towards the mid point instead of a straight line.</p></div></details>
+
+    <details><summary>Why are shadow maps not updated every frame, and when are they?</summary>
+      <div><p>Shadow rendering is expensive and everything that casts shadows is still except the ball. They are redrawn only while the ball's shot value changes, plus 30 frames at start-up while the scene loads.</p></div></details>
+  </section>
+
+  <nav class="next-prev" aria-label="Lecture navigation">
+    <a href="../09-motion-and-scroll/index.html"><span class="dir">Previous lecture</span><span class="ttl">9. Motion and scroll</span></a>
+    <a class="next" href="../11-quality-security-access-tests/index.html"><span class="dir">Next lecture</span><span class="ttl">11. Quality</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+
+<script>
+(function () {
+  // Constants copied from src/three/PitchScene.tsx and textures.ts (landscape path, reach = 1).
+  var PITCH = { length: 44, width: 27 };
+  var GOAL_X = PITCH.length / 2 - 0.9;
+  var START = [0, 23, 33], MID = [-13, 11, 19], END = [-6.5, 2.3, 2.4];
+  var LOOK0 = [0, 0, 2.5], LOOK1 = [GOAL_X, 1.1, 0];
+  var BALL_R = 0.3;
+  var NS = 'http://www.w3.org/2000/svg';
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function lerp3(a, b, t) { return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]; }
+  function smooth(x, from, to) { var t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); }
+  function camAt(p) {
+    var k = p * p * (3 - 2 * p);
+    var b = lerp3(START, MID, k), c = lerp3(MID, END, k);
+    return { k: k, pos: lerp3(b, c, k), look: lerp3(LOOK0, LOOK1, k) };
+  }
+  function ballAt(p) {
+    var shot = smooth(p, 0.28, 0.96);
+    var lift = Math.sin(shot * Math.PI) * 2.2;
+    return { shot: shot, pos: [shot * (GOAL_X + 0.9), BALL_R + lift, shot * 0.9] };
+  }
+
+  // top view: x right, z down.  side view: z right (towards the viewer), y up.
+  function TX(x) { return 220 + 7 * x; }
+  function TZ(z) { return 20 + 7 * (z + 15); }
+  function SZ(z) { return 24 + 7.6 * (z + 15); }
+  function SY(y) { return 350 - 12 * y; }
+
+  function el(svg, name, attrs) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    svg.appendChild(e); return e;
+  }
+  function pathOf(fn, map) {
+    var d = '';
+    for (var i = 0; i <= 60; i++) { var pt = fn(i / 60); d += (i ? 'L' : 'M') + map(pt)[0].toFixed(1) + ' ' + map(pt)[1].toFixed(1); }
+    return d;
+  }
+
+  var top = document.getElementById('top'), side = document.getElementById('side');
+
+  // static top view
+  el(top, 'rect', { x: TX(-22), y: TZ(-13.5), width: 7 * 44, height: 7 * 27, rx: 3, fill: 'rgb(52 199 123 / .14)', stroke: 'rgb(241 239 230 / .6)', 'stroke-width': 1.4 });
+  el(top, 'line', { x1: TX(0), y1: TZ(-13.5), x2: TX(0), y2: TZ(13.5), stroke: 'rgb(241 239 230 / .5)' });
+  el(top, 'circle', { cx: TX(0), cy: TZ(0), r: 7 * 4, fill: 'none', stroke: 'rgb(241 239 230 / .5)' });
+  el(top, 'rect', { x: TX(GOAL_X), y: TZ(-4.1), width: 7 * 2.4, height: 7 * 8.2, fill: 'none', stroke: '#f1efe6', 'stroke-width': 1.6 });
+  el(top, 'path', { d: pathOf(function (p) { return camAt(p).pos; }, function (v) { return [TX(v[0]), TZ(v[2])]; }), fill: 'none', stroke: '#ff6b35', 'stroke-width': 2, 'stroke-dasharray': '5 5' });
+  el(top, 'path', { d: pathOf(function (p) { return camAt(p).look; }, function (v) { return [TX(v[0]), TZ(v[2])]; }), fill: 'none', stroke: '#6fa8ff', 'stroke-width': 1.6, 'stroke-dasharray': '3 4' });
+  var tTxt = el(top, 'text', { x: 12, y: 384, 'class': 's' }); tTxt.textContent = 'viewer side ↓   far goal →';
+  var tSight = el(top, 'line', { stroke: 'rgb(255 107 53 / .5)', 'stroke-width': 1.2 });
+  var tCam = el(top, 'circle', { r: 8, fill: '#ff6b35' });
+  var tLook = el(top, 'circle', { r: 5, fill: '#6fa8ff' });
+  var tBall = el(top, 'circle', { r: 4.5, fill: '#f1efe6' });
+
+  // static side view
+  el(side, 'line', { x1: 10, y1: SY(0), x2: 430, y2: SY(0), stroke: 'rgb(241 239 230 / .4)' });
+  el(side, 'line', { x1: SZ(-13.5), y1: SY(0), x2: SZ(13.5), y2: SY(0), stroke: '#34c77b', 'stroke-width': 5 });
+  el(side, 'line', { x1: 10, y1: SY(9), x2: 430, y2: SY(9), stroke: 'rgb(154 167 191 / .6)', 'stroke-dasharray': '4 5' });
+  var nine = el(side, 'text', { x: 14, y: SY(9) - 6, 'class': 's' }); nine.textContent = '9 m: tufts drawn below this line';
+  el(side, 'path', { d: pathOf(function (p) { return camAt(p).pos; }, function (v) { return [SZ(v[2]), SY(v[1])]; }), fill: 'none', stroke: '#ff6b35', 'stroke-width': 2, 'stroke-dasharray': '5 5' });
+  var sTxt = el(side, 'text', { x: 12, y: 384, 'class': 's' }); sTxt.textContent = 'pitch (green) ← halfway line … viewer →';
+  var sCam = el(side, 'circle', { r: 8, fill: '#ff6b35' });
+  var sBall = el(side, 'circle', { r: 4.5, fill: '#f1efe6' });
+
+  var slider = document.getElementById('rig-p');
+  var lastShot = -1;
+  function f(n, d) { return n.toFixed(d === undefined ? 1 : d); }
+  function render() {
+    var p = Number(slider.value);
+    var c = camAt(p), b = ballAt(p);
+    tCam.setAttribute('cx', TX(c.pos[0])); tCam.setAttribute('cy', TZ(c.pos[2]));
+    tLook.setAttribute('cx', TX(c.look[0])); tLook.setAttribute('cy', TZ(c.look[2]));
+    tSight.setAttribute('x1', TX(c.pos[0])); tSight.setAttribute('y1', TZ(c.pos[2]));
+    tSight.setAttribute('x2', TX(c.look[0])); tSight.setAttribute('y2', TZ(c.look[2]));
+    tBall.setAttribute('cx', TX(b.pos[0])); tBall.setAttribute('cy', TZ(b.pos[2]));
+    sCam.setAttribute('cx', SZ(c.pos[2])); sCam.setAttribute('cy', SY(c.pos[1]));
+    sBall.setAttribute('cx', SZ(b.pos[2])); sBall.setAttribute('cy', SY(b.pos[1]));
+    document.getElementById('r-p').textContent = f(p, 3);
+    document.getElementById('r-k').textContent = f(c.k, 3);
+    document.getElementById('r-y').textContent = f(c.pos[1]) + ' m';
+    document.getElementById('r-s').textContent = f(b.shot, 3);
+    document.getElementById('r-c').textContent = f(c.pos[0]) + ', ' + f(c.pos[1]) + ', ' + f(c.pos[2]);
+    document.getElementById('r-b').textContent = f(b.pos[0]) + ', ' + f(b.pos[1]) + ', ' + f(b.pos[2]);
+    document.getElementById('r-t').textContent = c.pos[1] < 9 ? 'drawn' : 'hidden';
+    document.getElementById('r-sh').textContent = Math.abs(b.shot - lastShot) > 1e-4 ? 'redrawn this frame' : 'not redrawn';
+    lastShot = b.shot;
+  }
+  slider.addEventListener('input', render);
+
+  var playing = false, raf = 0;
+  document.getElementById('rig-play').addEventListener('click', function () {
+    var btn = this;
+    if (playing) { playing = false; cancelAnimationFrame(raf); btn.textContent = 'Play'; return; }
+    playing = true; btn.textContent = 'Stop';
+    if (Number(slider.value) >= 1) slider.value = '0';
+    var t0 = performance.now(), from = Number(slider.value);
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (function step(now) {
+      var v = reduce ? 1 : Math.min(1, from + (now - t0) / 4000);
+      slider.value = String(v); render();
+      if (v < 1 && playing) raf = requestAnimationFrame(step); else { playing = false; btn.textContent = 'Play'; }
+    })(t0);
+  });
+  render();
+})();
+</script>
+</body>
+</html>

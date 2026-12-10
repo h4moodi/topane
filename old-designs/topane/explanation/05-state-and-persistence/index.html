@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. State and persistence · Topane architecture</title>
+<meta name="description" content="Where each kind of state lives in Topane, how the Zustand store works, selectors and immutability, the lineup state machine, the invite simulator, and how saved data is written and distrusted.">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .slot { border: 1.6px solid var(--line); border-radius: 12px; padding: 10px 10px 12px; min-height: 92px; background: rgb(11 18 32 / .35); }
+  .slot .k { font-stretch: 70%; font-weight: 800; font-size: 20px; line-height: 1; }
+  .slot .n { margin-top: 6px; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slot .st { margin-top: 6px; font-size: 12.5px; }
+  .slot.open { border-style: dashed; border-color: var(--mute); }
+  .slot.open .st { color: var(--mute); }
+  .slot.invited { border-color: var(--amber); }
+  .slot.invited .st { color: var(--amber); }
+  .slot.confirmed { border-color: var(--turf); }
+  .slot.confirmed .st { color: var(--turf); }
+  .msg { min-height: 24px; font-size: 14.5px; color: var(--chalk-2); }
+  .msg.bad { color: var(--danger); }
+  .msg.good { color: var(--turf); }
+  .group-label { width: 100%; color: var(--mute); font-size: 13px; margin-top: 4px; }
+  @media (max-width: 640px) { .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-start" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-bib" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b35"/></marker>
+    <marker id="ar-turf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34c77b"/></marker>
+    <marker id="ar-sky" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6fa8ff"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+    <marker id="ar-amber" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f5c04a"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="../index.html">Topane<span>.</span></a>
+    <span class="where">Lecture 5 of 11: State and persistence</span>
+    <nav aria-label="Lecture">
+      <a href="../04-routing-and-the-app-shell/index.html">Previous</a>
+      <a href="../index.html">Contents</a>
+      <a href="../06-the-domain-data-and-time/index.html">Next</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <div class="lecture-head">
+    <div class="shirt" aria-hidden="true">05</div>
+    <h1>State and persistence</h1>
+    <p class="lede">Every booking you make has to outlive the screen that made it, appear on four other screens, change as players reply, and still be there tomorrow. Today we study the small store that makes this work: where each kind of state belongs, how the store is read and written, the life of a lineup slot, and why everything read back from disk is treated with suspicion.</p>
+  </div>
+
+  <ol class="strip" aria-label="All lectures">
+    <li><a href="../01-the-big-picture/index.html" title="The big picture">1</a></li>
+    <li><a href="../02-build-and-tooling/index.html" title="Build and tooling">2</a></li>
+    <li><a href="../03-react-and-components/index.html" title="React and components">3</a></li>
+    <li><a href="../04-routing-and-the-app-shell/index.html" title="Routing and the app shell">4</a></li>
+    <li><a href="../05-state-and-persistence/index.html" aria-current="page" title="State and persistence">5</a></li>
+    <li><a href="../06-the-domain-data-and-time/index.html" title="The domain: data and time">6</a></li>
+    <li><a href="../07-the-two-task-flows/index.html" title="The two task flows">7</a></li>
+    <li><a href="../08-styling-and-the-design-system/index.html" title="Styling and the design system">8</a></li>
+    <li><a href="../09-motion-and-scroll/index.html" title="Motion and scroll">9</a></li>
+    <li><a href="../10-the-3d-scene/index.html" title="The 3D scene">10</a></li>
+    <li><a href="../11-quality-security-access-tests/index.html" title="Quality: security, access, tests">11</a></li>
+  </ol>
+
+  <!-- ============================================================ 5.1 -->
+  <h2><span class="sec">5.1</span>Four homes for state</h2>
+
+  <p>"State" is any data that can change while the app runs. Beginners tend to put all of it in one place. Topane deliberately spreads it across four homes, and choosing the right home for each value is one of the most important architectural skills you can learn.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 400" role="img" aria-labelledby="f51t">
+      <title id="f51t">Four homes for state. The URL holds which screen, pitch, date and hour, and the list filters. Local component state holds the selected hour, payment method and open tab. The shared store holds bookings, lineups and the motion setting, and is saved to localStorage. Derived values such as whether the lineup is complete are computed on every render and stored nowhere.</title>
+
+      <rect x="20" y="20" width="440" height="160" rx="14" class="box plat"/>
+      <text x="40" y="52" class="c">The URL</text>
+      <text x="40" y="78" class="s">survives reload, can be shared, back button restores it</text>
+      <text x="40" y="110" class="m">#/book/safeen/2026-11-22/19</text>
+      <text x="40" y="134" class="m">#/pitches?sort=price&amp;has=Lights</text>
+      <text x="40" y="164" class="s">Lecture 4 · useParams, useSearchParams</text>
+
+      <rect x="500" y="20" width="440" height="160" rx="14" class="box"/>
+      <text x="520" y="52" class="c">Local component state</text>
+      <text x="520" y="78" class="s">one screen only, forgotten when you leave</text>
+      <text x="520" y="110" class="m">hour  method  choosing  paying  tab</text>
+      <text x="520" y="134" class="m">query  confirming  copyState</text>
+      <text x="520" y="164" class="s">Lecture 3 · useState</text>
+
+      <rect x="20" y="210" width="440" height="170" rx="14" class="box data"/>
+      <text x="40" y="242" class="c">The shared store</text>
+      <text x="40" y="268" class="s">many screens, outlives them, saved to disk</text>
+      <text x="40" y="300" class="m">bookings[]  (each with its lineup)</text>
+      <text x="40" y="324" class="m">motion: 'system' | 'reduced'</text>
+      <text x="40" y="364" class="s">this lecture · useTopane</text>
+      <rect x="330" y="300" width="114" height="62" rx="10" class="box plat"/>
+      <text x="344" y="326" class="s t-sky">localStorage</text>
+      <text x="344" y="346" class="m">topane-demo-v1</text>
+
+      <rect x="500" y="210" width="440" height="170" rx="14" class="box ghost"/>
+      <text x="520" y="242" class="c">Derived values</text>
+      <text x="520" y="268" class="s">computed from the other three on every render, stored nowhere</text>
+      <text x="520" y="300" class="m">canBook  isComplete(b)  confirmedCount(b)</text>
+      <text x="520" y="324" class="m">upcoming  past  slotState(…)</text>
+      <text x="520" y="364" class="s">cannot go stale, because there is nothing to update</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 5.1.</b> Where state lives. Each home answers a different question: should it survive a reload (URL, store)? Do other screens need it (store)? Can it be computed (derived)? If none of these, it is local.</figcaption>
+  </figure>
+
+  <p>Here is the decision procedure, in order:</p>
+  <ol>
+    <li><strong>Can it be computed from other state?</strong> Then do not store it. Derive it.</li>
+    <li><strong>Should a link or reload reproduce it?</strong> Put it in the URL.</li>
+    <li><strong>Do several screens need it, or must it outlive the screen?</strong> Put it in the store.</li>
+    <li><strong>Otherwise</strong>, keep it local to the component.</li>
+  </ol>
+
+  <!-- ============================================================ 5.2 -->
+  <h2><span class="sec">5.2</span>Why bookings need a store</h2>
+
+  <p>Follow one booking through the app. <code>Review</code> creates it. A moment later <code>Review</code> is gone, replaced by <code>Confirmation</code>, which must show it. Then <code>Lineup</code>, <code>Invite</code> and <code>Spectator</code> show it, <code>Matches</code> lists it, the home page shows it as "Your next match", <code>Players</code> invites into it, <code>Account</code> counts it, and <code>AppShell</code> watches it for pending invites.</p>
+
+  <p>No single component is the natural owner. If the bookings were state inside <code>AppShell</code>, they would have to be passed down as props through every level to every screen: <dfn>prop drilling</dfn>. A <dfn>store</dfn> solves this by living outside the component tree altogether. Any component can read from it directly, and it exists before the first screen mounts and after the last one unmounts.</p>
+
+  <!-- ============================================================ 5.3 -->
+  <h2><span class="sec">5.3</span>Zustand in one page</h2>
+
+  <p>Topane uses <strong>Zustand</strong>, about the smallest store library there is. A store is created once, with a function that returns the initial state plus the functions allowed to change it:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/store.ts</span><span>lines 169–173, 196–197, 242–253, abridged</span></figcaption><pre>export const useTopane = <mark>create</mark>&lt;TopaneState&gt;()(
+  <b>persist</b>(                                 <i>// middleware: saves to disk (section 5.8)</i>
+    (<mark>set</mark>, <mark>get</mark>) =&gt; ({
+      ...initial,                         <i>// { bookings: [], motion: 'system' }</i>
+
+      createBooking: (pitchId, dateKey, hour, method) =&gt; { … },
+      invite: (bookingId, playerId) =&gt; { … },
+      cancelInvite: (bookingId, playerId) =&gt; set(…),
+      acceptInvite: (bookingId, playerId) =&gt; set(…),
+      setMotion: (motion) =&gt; set({ motion }),
+      reset: () =&gt; set({ ...initial }),
+    }),
+    { name: 'topane-demo-v1', version: 1, storage: …, partialize: …, merge: … },
+  ),
+);</pre></figure>
+
+  <ul>
+    <li><code>create(…)</code> returns a <strong>hook</strong>, <code>useTopane</code>. That is the only thing components import.</li>
+    <li><code>set(partial)</code> merges a change into the state and notifies subscribers. <code>set((s) =&gt; …)</code> computes the change from the current state.</li>
+    <li><code>get()</code> reads the current state inside an action without subscribing to it.</li>
+    <li>State and actions live side by side in one object. Components read data and call actions through the same hook.</li>
+  </ul>
+
+  <aside class="note">
+    <span class="who">Why not React context?</span>
+    Context works for values that rarely change, such as a theme. A value in context re-renders every consumer whenever it changes. Zustand lets each component subscribe to just the slice it uses, which matters when invites update bookings every few seconds.
+  </aside>
+
+  <!-- ============================================================ 5.4 -->
+  <h2><span class="sec">5.4</span>Selectors: subscribe to a slice</h2>
+
+  <p>Components never read the whole store. They pass a <dfn>selector</dfn>, a function that picks out what they need:</p>
+
+<figure class="code"><figcaption><span class="path">src/pages/Review.tsx</span><span>lines 22–23</span></figcaption><pre>const own = useTopane(<mark>(s) =&gt; s.bookings</mark>);               <i>// data: re-render when bookings change</i>
+const createBooking = useTopane(<mark>(s) =&gt; s.createBooking</mark>);  <i>// action: a stable function, never changes</i></pre></figure>
+
+  <p>After every <code>set</code>, Zustand runs each subscribed selector and compares the new result with the previous one using <code>Object.is</code>, which for objects and arrays means "is it the same reference?". Only components whose result changed re-render, and selecting an action never causes a re-render at all.</p>
+
+  <p>The home page uses this deliberately. <code>Home</code>, the large component that owns the 3D scene, subscribes only to <code>s.motion</code> (through <code>useReducedMotionPref</code>). The "Your next match" card is split out into its own small component, <code>NextMatch</code>, and <em>that</em> is what subscribes to <code>s.bookings</code>. When an invite is accepted, the subscription that fires belongs to the little card, not to the component holding the stadium.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 420" role="img" aria-labelledby="f52t">
+      <title id="f52t">The store at the centre, holding bookings and motion. Screens around it read slices through selectors and change it only by calling actions: Review calls createBooking, Invite and Players call invite and cancelInvite, AppShell's simulator calls acceptInvite, Account calls setMotion and reset. Matches, Home, Lineup, Spectator and Confirmation only read.</title>
+
+      <rect x="330" y="140" width="300" height="150" rx="16" class="box data"/>
+      <text x="350" y="170" class="c">useTopane</text>
+      <text x="350" y="198" class="m">bookings: Booking[]</text>
+      <text x="350" y="220" class="m">motion: MotionSetting</text>
+      <text x="350" y="252" class="s">actions: createBooking · invite ·</text>
+      <text x="350" y="272" class="s">cancelInvite · acceptInvite · setMotion · reset</text>
+
+      <rect x="20" y="30" width="200" height="56" rx="10" class="box focus"/>
+      <text x="38" y="54" class="h">Review</text>
+      <text x="38" y="74" class="s">createBooking()</text>
+      <rect x="20" y="130" width="200" height="56" rx="10" class="box focus"/>
+      <text x="38" y="154" class="h">Invite, Players</text>
+      <text x="38" y="174" class="s">invite(), cancelInvite()</text>
+      <rect x="20" y="230" width="200" height="56" rx="10" class="box focus"/>
+      <text x="38" y="254" class="h">AppShell simulator</text>
+      <text x="38" y="274" class="s">acceptInvite()</text>
+      <rect x="20" y="330" width="200" height="56" rx="10" class="box focus"/>
+      <text x="38" y="354" class="h">Account</text>
+      <text x="38" y="374" class="s">setMotion(), reset()</text>
+
+      <path d="M220 58 C280 58 290 160 328 175" class="wire focus"/>
+      <path d="M220 158 C270 158 290 190 328 200" class="wire focus"/>
+      <path d="M220 258 C270 258 290 240 328 236" class="wire focus"/>
+      <path d="M220 358 C280 358 300 280 328 266" class="wire focus"/>
+
+      <rect x="740" y="30" width="200" height="46" rx="10" class="box"/>
+      <text x="758" y="59">Home · NextMatch</text>
+      <rect x="740" y="96" width="200" height="46" rx="10" class="box"/>
+      <text x="758" y="125">Matches</text>
+      <rect x="740" y="162" width="200" height="46" rx="10" class="box"/>
+      <text x="758" y="191">Confirmation</text>
+      <rect x="740" y="228" width="200" height="46" rx="10" class="box"/>
+      <text x="758" y="257">Lineup, Spectator</text>
+      <rect x="740" y="294" width="200" height="46" rx="10" class="box"/>
+      <text x="758" y="323">PitchDetail</text>
+      <rect x="740" y="360" width="200" height="46" rx="10" class="box"/>
+      <text x="758" y="389">useReducedMotionPref</text>
+
+      <path d="M630 170 C690 160 700 53 738 53" class="wire data"/>
+      <path d="M630 185 C690 180 700 119 738 119" class="wire data"/>
+      <path d="M630 200 C690 200 700 185 738 185" class="wire data"/>
+      <path d="M630 220 C690 230 700 251 738 251" class="wire data"/>
+      <path d="M630 245 C690 260 700 317 738 317" class="wire data"/>
+      <path d="M630 265 C690 290 700 383 738 383" class="wire data"/>
+
+      <text x="120" y="412" text-anchor="middle" class="s t-bib">write by calling actions</text>
+      <text x="840" y="20" text-anchor="middle" class="s t-turf">read through selectors</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 5.2.</b> The store as a hub. Orange arrows are the only ways data changes: named actions. Green arrows are subscriptions. Several screens do both; they are drawn on the side of their more important role.</figcaption>
+  </figure>
+
+  <!-- ============================================================ 5.5 -->
+  <h2><span class="sec">5.5</span>Actions are the only writers</h2>
+
+  <p>No component ever does <code>bookings.push(…)</code>. All changes go through the six named actions. That gives the rules of the domain a single home: if you want to know every way a booking can change, you read six functions. The most important is <code>createBooking</code>:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/store.ts</span><span>lines 174–198</span></figcaption><pre>createBooking: (pitchId, dateKey, hour, method) =&gt; {
+  const pitch = getPitch(pitchId);
+  if (!pitch) return { ok: false, reason: 'That pitch is not available.' };
+  if (!parseDateKey(dateKey) || !isBookableDate(dateKey) || !isOpenHour(hour)) {
+    return { ok: false, reason: 'That time is outside the booking window.' };
+  }
+  if (!PAYMENT_METHODS.includes(method)) return { ok: false, reason: 'Choose a payment method.' };
+  <mark>const state = slotState(pitchId, dateKey, hour, get().bookings);</mark>   <i>// check again, now</i>
+  if (state === 'yours') return { ok: false, reason: 'You have already booked this slot.' };
+  if (state === 'passed') return { ok: false, reason: 'That time has already started. …' };
+  if (state !== 'available') return { ok: false, reason: 'This slot has just been taken. …' };
+
+  const booking: Booking = {
+    id: makeBookingId(pitchId, dateKey, hour),
+    pitchId, dateKey, hour,
+    total: pitch.pricePerHour,                     <i>// price from data, never from the caller</i>
+    method,
+    createdAt: Date.now(),
+    lineup: startingLineup(),                      <i>// you, a keeper and a midfielder are in</i>
+  };
+  <mark>set((s) =&gt; ({ bookings: [...s.bookings, booking] }));</mark>
+  return { ok: true, id: booking.id };
+},</pre></figure>
+
+  <h3>Why check again?</h3>
+  <p><code>Review</code> already checked that the slot was available before showing the Pay button. But the user may have sat on that screen for ten minutes, the hour may have started, or a second tab may have booked it. The action re-checks everything at the moment of writing. This is the code behind the README's promise of "no double charges".</p>
+
+  <h3>A result type instead of exceptions</h3>
+  <p>The return type is a <dfn>discriminated union</dfn>:</p>
+<figure class="code"><figcaption><span class="path">src/lib/store.ts</span><span>line 51</span></figcaption><pre>export type CreateResult = { ok: true; id: string } | { ok: false; reason: string };</pre></figure>
+  <p>TypeScript will not let the caller read <code>result.id</code> until it has checked <code>result.ok</code>. The failure is an ordinary value with a human-readable reason, which <code>Review</code> shows in an alert. Expected failures are part of the domain, not exceptional events, so they should not be thrown.</p>
+
+  <h3>Never mutate: always build new objects</h3>
+  <p>Look at how <code>acceptInvite</code> changes one slot inside one booking:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/store.ts</span><span>lines 165–167, 230–240</span></figcaption><pre>function updateBooking(bookings: Booking[], id: string, change: (b: Booking) =&gt; Booking): Booking[] {
+  return bookings.<mark>map</mark>((b) =&gt; (b.id === id ? change(b) : b));      <i>// new array</i>
+}
+
+acceptInvite: (bookingId, playerId) =&gt;
+  set((s) =&gt; ({
+    bookings: updateBooking(s.bookings, bookingId, (b) =&gt; ({
+      <mark>...b</mark>,                                                      <i>// new booking</i>
+      lineup: b.lineup.<mark>map</mark>((slot) =&gt;                              <i>// new lineup</i>
+        slot.playerId === playerId &amp;&amp; slot.status === 'invited'
+          ? { <mark>...slot</mark>, status: 'confirmed', invitedAt: null }    <i>// new slot</i>
+          : slot,                                                <i>// untouched slots reused</i>
+      ),
+    })),
+  })),</pre></figure>
+
+  <p>It looks long-winded compared with <code>slot.status = 'confirmed'</code>. The reason is section 5.4: change detection is by reference. If you mutate the slot in place, the <code>bookings</code> array is still the same object, <code>Object.is</code> says "unchanged", and no screen updates. Building new objects along the path to the change, while reusing everything else, is called <dfn>structural sharing</dfn>.</p>
+
+  <div class="trap">
+    <span class="label">A common trap</span>
+    <p>"I changed the data but the screen didn't update" almost always means something was mutated in place. In a store like this one, every change must produce a new object at each level from the root down to the change.</p>
+  </div>
+
+  <!-- ============================================================ 5.6 -->
+  <h2><span class="sec">5.6</span>The life of a lineup slot</h2>
+
+  <p>Each booking carries a lineup of five slots in a 1-1-2-1 formation: keeper, defender, two midfielders, forward. Each slot is always in exactly one of three states, and only certain moves between them are allowed. That makes it a <dfn>state machine</dfn>, one of the most useful models in computing:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 300" role="img" aria-labelledby="f53t">
+      <title id="f53t">A slot is open, invited or confirmed. invite moves open to invited. acceptInvite, fired by the simulator after 2.6 to 4.8 seconds, moves invited to confirmed. cancelInvite moves invited back to open. New bookings start with the keeper, one midfielder and you already confirmed.</title>
+      <circle cx="160" cy="150" r="74" class="box ghost" style="stroke-dasharray:6 5"/>
+      <text x="160" y="146" text-anchor="middle" class="c">open</text>
+      <text x="160" y="170" text-anchor="middle" class="s">playerId: null</text>
+
+      <circle cx="480" cy="150" r="74" class="box" style="stroke:var(--amber);fill:rgb(245 192 74 / .1)"/>
+      <text x="480" y="146" text-anchor="middle" class="c t-amber">invited</text>
+      <text x="480" y="170" text-anchor="middle" class="s">invitedAt: time</text>
+
+      <circle cx="800" cy="150" r="74" class="box data"/>
+      <text x="800" y="146" text-anchor="middle" class="c t-turf">confirmed</text>
+      <text x="800" y="170" text-anchor="middle" class="s">final</text>
+
+      <path d="M224 112 C300 70 340 70 416 112" class="wire focus"/>
+      <text x="320" y="62" text-anchor="middle" class="m t-bib">invite(booking, player)</text>
+      <path d="M416 190 C340 236 300 236 224 190" class="wire"/>
+      <text x="320" y="252" text-anchor="middle" class="m">cancelInvite(…)</text>
+      <path d="M554 150 H724" class="wire data"/>
+      <text x="640" y="134" text-anchor="middle" class="m t-turf">acceptInvite(…)</text>
+      <text x="640" y="176" text-anchor="middle" class="s">simulator, 2.6–4.8 s later</text>
+
+      <text x="800" y="262" text-anchor="middle" class="s">startingLineup(): GK, MID1 and FWD</text>
+      <text x="800" y="280" text-anchor="middle" class="s">begin here already</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 5.3.</b> Three states, three transitions. There is no arrow out of "confirmed" and no arrow from "open" straight to "confirmed". The actions enforce this: <code>acceptInvite</code> only touches slots whose status is <code>'invited'</code>.</figcaption>
+  </figure>
+
+  <p>The <code>invite</code> action adds one more rule: a player can only go into an <em>open slot of their own position</em>. A defender cannot fill the forward spot. Try it below. This panel runs a copy of the store's lineup logic and shows the booking exactly as it would be saved.</p>
+
+  <figure class="board wide">
+    <div class="widget" id="lineup-widget">
+      <div class="slots" id="slots"></div>
+      <div class="controls" id="invite-buttons"><span class="group-label">Call <code>invite()</code></span></div>
+      <div class="controls" id="reply-buttons"><span class="group-label">Replies</span></div>
+      <div class="controls"><span class="group-label">Tamper with the saved copy, then reload</span>
+        <button type="button" class="btn" data-tamper="keeper">Put Hawre (a defender) in goal</button>
+        <button type="button" class="btn" data-tamper="ghost">Invite unknown player "ghost"</button>
+        <button type="button" class="btn" data-tamper="price">Set total to 1 IQD</button>
+        <button type="button" class="btn primary" id="reload">Reload: run sanitizePersisted</button>
+        <button type="button" class="btn" id="restart">Start again</button>
+      </div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+      <pre class="readout" id="json" aria-label="The booking as saved in localStorage"></pre>
+    </div>
+    <figcaption><b>Figure 5.4.</b> A working copy of the lineup rules. Try inviting Bawar (a forward): <code>invite()</code> returns <code>false</code> because the forward slot is already yours. Then tamper with the saved JSON and reload to watch the checks in section 5.9 reject it.</figcaption>
+  </figure>
+
+  <!-- ============================================================ 5.7 -->
+  <h2><span class="sec">5.7</span>Who accepts the invites?</h2>
+
+  <p>There are no other users, so something has to play their part. <code>AppShell</code> runs a small simulator. Because <code>AppShell</code> is always mounted (Lecture 4), invites resolve even while you are on another tab:</p>
+
+<figure class="code"><figcaption><span class="path">src/components/AppShell.tsx</span><span>lines 99–121</span></figcaption><pre>function useInviteSimulator(): void {
+  const bookings = useTopane((s) =&gt; s.bookings);
+  const acceptInvite = useTopane((s) =&gt; s.acceptInvite);
+  useEffect(() =&gt; {
+    const timers: number[] = [];
+    for (const booking of bookings) {
+      for (const slot of booking.lineup) {
+        const playerId = slot.playerId;
+        if (slot.status !== 'invited' || !playerId) continue;
+        const replyAfter = 2600 + (<mark>hashString(playerId)</mark> % 2200);          <i>// 2.6–4.8 s, fixed per player</i>
+        const wait = Math.max(0, (<mark>slot.invitedAt</mark> ?? 0) + replyAfter - Date.now());
+        timers.push(window.setTimeout(() =&gt; {
+          acceptInvite(booking.id, playerId);
+          const player = getPlayer(playerId);
+          if (player) announce(`${player.name} accepted your invite`);
+        }, wait));
+      }
+    }
+    return () =&gt; timers.forEach((id) =&gt; window.clearTimeout(id));
+  }, [bookings, acceptInvite]);
+}</pre></figure>
+
+  <p>Two details reward attention:</p>
+  <ul>
+    <li><strong>The timer is computed from <code>invitedAt</code>, not from "now".</strong> Invite a player, reload the page two seconds later, and the reply still arrives at the original time, because the effect works out how much of the wait is left. This is why <code>invitedAt</code> is saved with the slot.</li>
+    <li><strong>The effect re-runs whenever <code>bookings</code> changes</strong>: the cleanup clears every timer and the body sets them up again from scratch. That is simple and correct. It does a little redundant work, but with at most a handful of pending invites, simplicity wins.</li>
+  </ul>
+
+  <!-- ============================================================ 5.8 -->
+  <h2><span class="sec">5.8</span>Saving to disk</h2>
+
+  <p>The <code>persist</code> middleware wraps the store. After every change it writes the state to storage; when the store is created it reads it back. Its options control exactly what happens on each path:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/store.ts</span><span>lines 246–252</span></figcaption><pre>{
+  name: 'topane-demo-v1',                                   <i>// the localStorage key</i>
+  version: 1,                                               <i>// bump if the shape changes</i>
+  storage: createJSONStorage(() =&gt; <mark>safeStorage</mark>),          <i>// where, and as JSON</i>
+  partialize: (s): Persisted =&gt; ({ bookings: s.bookings, motion: s.motion }),   <i>// what to save</i>
+  merge: (persisted, current) =&gt; ({ ...current, ...<mark>sanitizePersisted(persisted)</mark> }), <i>// how to load</i>
+}</pre></figure>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 300" role="img" aria-labelledby="f55t">
+      <title id="f55t">The write path: an action calls set, persist runs partialize to keep only bookings and motion, the result is turned into JSON and safeStorage writes it to localStorage. The read path at start-up: safeStorage reads the JSON, it is parsed, merge passes it through sanitizePersisted, and only what survives becomes state.</title>
+      <text x="20" y="30" class="c">Write, after every change</text>
+      <rect x="20" y="46" width="150" height="56" rx="10" class="box focus"/><text x="38" y="70" class="h">action</text><text x="38" y="90" class="m">set(…)</text>
+      <rect x="210" y="46" width="160" height="56" rx="10" class="box lib"/><text x="228" y="70" class="h">partialize</text><text x="228" y="90" class="s">drop the functions</text>
+      <rect x="410" y="46" width="160" height="56" rx="10" class="box lib"/><text x="428" y="70" class="h">JSON.stringify</text><text x="428" y="90" class="s">to a string</text>
+      <rect x="610" y="46" width="150" height="56" rx="10" class="box"/><text x="628" y="70" class="h">safeStorage</text><text x="628" y="90" class="s">setItem, never throws</text>
+      <rect x="800" y="46" width="140" height="56" rx="10" class="box plat"/><text x="818" y="70" class="h">localStorage</text><text x="818" y="90" class="m">topane-demo-v1</text>
+      <path d="M170 74 H208" class="wire"/><path d="M370 74 H408" class="wire"/><path d="M570 74 H608" class="wire"/><path d="M760 74 H798" class="wire"/>
+
+      <text x="20" y="168" class="c">Read, once, when the store is created</text>
+      <rect x="800" y="184" width="140" height="56" rx="10" class="box plat"/><text x="818" y="208" class="h">localStorage</text><text x="818" y="228" class="s">might be anything</text>
+      <rect x="610" y="184" width="150" height="56" rx="10" class="box"/><text x="628" y="208" class="h">safeStorage</text><text x="628" y="228" class="s">getItem, or null</text>
+      <rect x="410" y="184" width="160" height="56" rx="10" class="box lib"/><text x="428" y="208" class="h">JSON.parse</text><text x="428" y="228" class="s">to plain objects</text>
+      <rect x="210" y="184" width="160" height="56" rx="10" class="box focus"/><text x="228" y="208" class="h">sanitizePersisted</text><text x="228" y="228" class="s">check every field</text>
+      <rect x="20" y="184" width="150" height="56" rx="10" class="box data"/><text x="38" y="208" class="h">state</text><text x="38" y="228" class="s">only what survived</text>
+      <path d="M800 212 H762" class="wire"/><path d="M610 212 H572" class="wire"/><path d="M410 212 H372" class="wire"/><path d="M210 212 H172" class="wire focus"/>
+      <text x="290" y="274" text-anchor="middle" class="s t-bib">the gate: malformed or tampered data stops here</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 5.5.</b> The two persistence paths. Writing is routine. Reading is where the danger is, so that is where the checking happens.</figcaption>
+  </figure>
+
+  <h3>Storage that never throws</h3>
+  <p><code>localStorage</code> is not as reliable as it looks. It can throw in private browsing on some browsers, inside sandboxed frames, or when the quota is full. If it threw during start-up, the whole app would fail to load. So Topane wraps it:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/store.ts</span><span>lines 140–155, abridged</span></figcaption><pre><i>/** Storage that never throws: private mode, sandboxed frames and quota errors all degrade to "nothing saved". */</i>
+const safeStorage: StateStorage = {
+  getItem: (name) =&gt; {
+    <mark>try</mark> { return globalThis.localStorage?.getItem(name) ?? null; }
+    <mark>catch</mark> { return null; }
+  },
+  setItem: (name, value) =&gt; {
+    try { globalThis.localStorage?.setItem(name, value); }
+    catch { <i>/* keep running without persistence */</i> }
+  },
+  …
+};</pre></figure>
+
+  <p>This is <dfn>graceful degradation</dfn>: if saving fails, the app still works for the session; it just forgets when you close it.</p>
+
+  <!-- ============================================================ 5.9 -->
+  <h2><span class="sec">5.9</span>Saved data is untrusted input</h2>
+
+  <p>It is tempting to think "we wrote this data ourselves, so we can trust it". You cannot. The saved copy might come from an older version of the app with a different shape. A curious user might have edited it in developer tools. A browser extension might have corrupted it. Or someone may be deliberately trying to inject markup into your page. So the <code>merge</code> step runs everything through <code>sanitizePersisted</code>, which rebuilds the state from scratch, keeping only what passes every check:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Check</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Top level must be an object; <code>bookings</code> must be an array</td><td>Anything else is replaced by the empty initial state.</td></tr>
+        <tr><td>At most 50 bookings read</td><td>A huge saved array cannot freeze start-up.</td></tr>
+        <tr><td>Pitch id must be a known pitch</td><td>No booking can point at a venue that does not exist.</td></tr>
+        <tr><td>Date must be a real day; hour an opening hour</td><td>The same rules as the URL (Lecture 4).</td></tr>
+        <tr><td>Payment method must be on the list</td><td>No invented methods.</td></tr>
+        <tr><td>Lineup: exactly five slots in formation order, each with the right key and position</td><td>The rest of the app assumes 1-1-2-1.</td></tr>
+        <tr><td>Each player must exist, play that position, and appear only once</td><td>No defender in goal, no duplicated player.</td></tr>
+        <tr><td><strong>The id and price are recomputed, not read</strong></td><td>A saved <code>total</code> of 1 IQD or an id containing HTML is simply ignored.</td></tr>
+        <tr><td>Duplicate booking ids are dropped</td><td>The same slot cannot appear twice.</td></tr>
+        <tr><td><code>motion</code> is <code>'reduced'</code> or else <code>'system'</code></td><td>A whitelist with a safe default.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>The tests in <code>lib/logic.test.ts</code> include exactly the attack you would worry about:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/logic.test.ts</span><span>lines 76–82</span></figcaption><pre>it('keeps a valid booking and recomputes its id and price', () =&gt; {
+  const out = sanitizePersisted({ bookings: [{ ...good, <mark>id: '&lt;img src=x&gt;'</mark>, <mark>total: 1</mark> }], motion: 'reduced' });
+  expect(out.bookings).toHaveLength(1);
+  expect(out.bookings[0]?.id).toMatch(/^TP-291026 \d{3}$/);   <i>// the HTML is gone</i>
+  expect(out.bookings[0]?.total).toBe(25000);                <i>// the real price is back</i>
+  expect(out.motion).toBe('reduced');
+});</pre></figure>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>Validate once, at the boundary, then trust your types inside. After <code>sanitizePersisted</code>, every booking in the store is guaranteed to have a real pitch, real players in the right positions and the correct price, so no screen has to re-check. That is the payoff of checking at the edge.</p>
+  </div>
+
+  <!-- ============================================================ 5.10 -->
+  <h2><span class="sec">5.10</span>Derived values are functions, not fields</h2>
+
+  <p>A booking has no <code>complete</code> field, no <code>confirmed</code> count and no <code>upcoming</code> flag. These are computed by small exported functions whenever they are needed:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/store.ts</span><span>lines 269–293, abridged</span></figcaption><pre>export function confirmedCount(b: Booking): number {
+  return b.lineup.filter((s) =&gt; s.status === 'confirmed').length;
+}
+export function isComplete(b: Booking): boolean {
+  return confirmedCount(b) === b.lineup.length;
+}
+export function isUpcoming(b: Booking, now: Date = new Date()): boolean {
+  const start = slotStart(b.dateKey, b.hour);
+  return !!start &amp;&amp; start.getTime() + 3_600_000 &gt; now.getTime();   <i>// until the hour ends</i>
+}</pre></figure>
+
+  <p><code>isUpcoming</code> shows why this matters most. "Upcoming" depends on the clock. A stored flag would be correct when written and wrong an hour later. A function given <code>now</code> (from <code>useNow</code>, which ticks every 30 seconds) is always right.</p>
+
+  <div class="try">
+    <span class="label">Try it yourself</span>
+    <p>In the running app, book a pitch and open developer tools. In <strong>Application → Local Storage</strong>, edit the value of <code>topane-demo-v1</code>: change the booking's <code>total</code> to <code>1</code> and its <code>id</code> to anything. Reload. The confirmation and lineup screens show the correct price and id. Now change the goalkeeper's <code>playerId</code> to <code>"hawre"</code> and reload: the booking disappears entirely.</p>
+  </div>
+
+  <!-- ============================================================ recall -->
+  <section class="recall" aria-labelledby="recall-h">
+    <h2 id="recall-h"><span class="sec">Before the next lecture</span>Check your understanding</h2>
+
+    <details><summary>Give one example each of URL state, local state, store state and a derived value in Topane.</summary>
+      <div><p>URL: the pitch id and hour in <code>#/book/…</code>, or the sort order on Pitches. Local: the chosen payment method on Review. Store: the list of bookings. Derived: <code>isComplete(booking)</code> or <code>canBook</code>.</p></div></details>
+
+    <details><summary><code>Home</code> selects only <code>s.motion</code>; its child <code>NextMatch</code> selects <code>s.bookings</code>. When a friend accepts an invite, whose subscription fires, and why is the split useful?</summary>
+      <div><p><code>NextMatch</code>'s. After the change Zustand re-runs every selector; Home's returns the same <code>motion</code> value, so <code>Object.is</code> reports no change for it. Keeping the bookings subscription in a small child means booking updates re-render a card, not the component that owns the 3D scene.</p></div></details>
+
+    <details><summary>Why does <code>createBooking</code> check slot availability again when Review already checked it?</summary>
+      <div><p>Time passes between showing the button and pressing it. The hour may have started, or another tab may have booked the slot. Checking at the moment of writing is the only check that cannot be stale.</p></div></details>
+
+    <details><summary>What would happen if <code>acceptInvite</code> did <code>slot.status = 'confirmed'</code> in place?</summary>
+      <div><p>The bookings array and the booking would be the same objects as before, so selectors comparing by reference would see no change and the screens would not update. Every level from the root to the change must be a new object.</p></div></details>
+
+    <details><summary>You invite a player and reload one second later. When does their reply arrive, and why?</summary>
+      <div><p>At the same moment it would have without the reload. The slot's <code>invitedAt</code> is saved, and the simulator computes the remaining wait as <code>invitedAt + replyAfter - now</code>, where <code>replyAfter</code> is fixed per player by a hash.</p></div></details>
+
+    <details><summary>A saved booking says <code>total: 1</code>. What total does the app show after loading, and which function decides?</summary>
+      <div><p>The pitch's real hourly price. <code>sanitizeBooking</code> never reads <code>total</code> from storage; it sets it from <code>pitch.pricePerHour</code>. The id is recomputed the same way.</p></div></details>
+  </section>
+
+  <nav class="next-prev" aria-label="Lecture navigation">
+    <a href="../04-routing-and-the-app-shell/index.html"><span class="dir">Previous lecture</span><span class="ttl">4. Routing and the app shell</span></a>
+    <a class="next" href="../06-the-domain-data-and-time/index.html"><span class="dir">Next lecture</span><span class="ttl">6. The domain: data and time</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+
+<script>
+(function () {
+  // A copy of the lineup rules in src/lib/store.ts and the players in src/lib/data.ts.
+  var PLAYERS = {
+    me: { name: 'Mohammed Shazad (you)', pos: 'FWD' },
+    rebin: { name: 'Rebin Aziz', pos: 'GK' },
+    dara: { name: 'Dara Karim', pos: 'MID' },
+    hawre: { name: 'Hawre Salih', pos: 'DEF' },
+    karwan: { name: 'Karwan Tahir', pos: 'DEF' },
+    soran: { name: 'Soran Majid', pos: 'MID' },
+    zana: { name: 'Zana Bakir', pos: 'MID' },
+    bawar: { name: 'Bawar Nuri', pos: 'FWD' }
+  };
+  var INVITABLE = ['hawre', 'karwan', 'soran', 'zana', 'bawar'];
+  var FORMATION = [['GK', 'GK'], ['DEF', 'DEF'], ['MID1', 'MID'], ['MID2', 'MID'], ['FWD', 'FWD']];
+
+  function starting() {
+    var seeded = { GK: 'rebin', MID1: 'dara', FWD: 'me' };
+    return FORMATION.map(function (f) {
+      var id = seeded[f[0]] || null;
+      return { key: f[0], position: f[1], playerId: id, status: id ? 'confirmed' : 'open', invitedAt: null };
+    });
+  }
+  function fresh() {
+    return { id: 'TP-291026 074', pitchId: 'safeen', dateKey: '2026-10-29', hour: 19, total: 25000, method: 'FastPay', createdAt: 1793000000000, lineup: starting() };
+  }
+
+  var booking = fresh();
+  var saved = null; // set when tampered
+  var msg = document.getElementById('msg');
+
+  function say(text, tone) { msg.textContent = text; msg.className = 'msg' + (tone ? ' ' + tone : ''); }
+
+  function invite(pid) {
+    var p = PLAYERS[pid];
+    if (booking.lineup.some(function (s) { return s.playerId === pid; })) return false;
+    var target = booking.lineup.filter(function (s) { return s.status === 'open' && s.position === p.pos; })[0];
+    if (!target) return false;
+    booking = Object.assign({}, booking, { lineup: booking.lineup.map(function (s) {
+      return s.key === target.key ? Object.assign({}, s, { playerId: pid, status: 'invited', invitedAt: Date.now() }) : s;
+    }) });
+    return true;
+  }
+  function cancel(pid) {
+    booking = Object.assign({}, booking, { lineup: booking.lineup.map(function (s) {
+      return s.playerId === pid && s.status === 'invited' ? Object.assign({}, s, { playerId: null, status: 'open', invitedAt: null }) : s;
+    }) });
+  }
+  function accept(pid) {
+    booking = Object.assign({}, booking, { lineup: booking.lineup.map(function (s) {
+      return s.playerId === pid && s.status === 'invited' ? Object.assign({}, s, { status: 'confirmed', invitedAt: null }) : s;
+    }) });
+  }
+
+  // A copy of sanitizeLineup / sanitizeBooking, returning a reason when it drops something.
+  function sanitize(raw) {
+    if (!raw || typeof raw !== 'object') return { ok: false, reason: 'not an object' };
+    if (['safeen', 'akkad', 'shorsh', 'gulan', 'bakhtiari', 'dreamcity', 'havalan', 'nishtiman'].indexOf(raw.pitchId) < 0) return { ok: false, reason: 'unknown pitch' };
+    if (!Array.isArray(raw.lineup) || raw.lineup.length !== 5) return { ok: false, reason: 'lineup is not five slots' };
+    var seen = {};
+    for (var i = 0; i < 5; i++) {
+      var item = raw.lineup[i], spec = FORMATION[i];
+      if (!item || item.key !== spec[0] || item.position !== spec[1]) return { ok: false, reason: 'slot ' + (i + 1) + ' has the wrong key or position' };
+      if (['open', 'invited', 'confirmed'].indexOf(item.status) < 0) return { ok: false, reason: 'unknown status' };
+      if (item.status === 'open') continue;
+      var p = PLAYERS[item.playerId] || (['ranj', 'aram', 'lawan', 'shvan', 'hemn', 'diyar', 'peshraw'].indexOf(item.playerId) >= 0 ? { pos: '?' } : null);
+      if (!p) return { ok: false, reason: '"' + item.playerId + '" is not a known player' };
+      if (p.pos !== spec[1]) return { ok: false, reason: item.playerId + ' plays ' + p.pos + ', not ' + spec[1] };
+      if (seen[item.playerId]) return { ok: false, reason: item.playerId + ' appears twice' };
+      seen[item.playerId] = true;
+    }
+    var clean = JSON.parse(JSON.stringify(raw));
+    clean.id = 'TP-291026 074';   // recomputed by makeBookingId
+    clean.total = 25000;          // recomputed from the pitch's price
+    return { ok: true, booking: clean };
+  }
+
+  function render() {
+    var shown = saved || booking;
+    var html = shown.lineup.map(function (s) {
+      var p = PLAYERS[s.playerId];
+      var name = s.status === 'open' ? 'Open spot' : (p ? p.name : String(s.playerId));
+      return '<div class="slot ' + s.status + '"><div class="k">' + s.key + '</div><div class="n"></div><div class="st">' + s.status + '</div></div>';
+    }).join('');
+    var slots = document.getElementById('slots');
+    slots.innerHTML = html;
+    shown.lineup.forEach(function (s, i) {
+      var p = PLAYERS[s.playerId];
+      slots.children[i].querySelector('.n').textContent = s.status === 'open' ? 'Open spot' : (p ? p.name : String(s.playerId));
+    });
+
+    var inv = document.getElementById('invite-buttons');
+    inv.querySelectorAll('button').forEach(function (b) { b.remove(); });
+    INVITABLE.forEach(function (pid) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn';
+      b.textContent = PLAYERS[pid].name.split(' ')[0] + ' (' + PLAYERS[pid].pos + ')';
+      b.disabled = !!saved;
+      b.addEventListener('click', function () {
+        var ok = invite(pid);
+        say(ok ? 'invite(booking, "' + pid + '") returned true. The slot is now invited.' : 'invite(booking, "' + pid + '") returned false: no open ' + PLAYERS[pid].pos + ' slot, or already in the lineup.', ok ? 'good' : 'bad');
+        render();
+      });
+      inv.appendChild(b);
+    });
+
+    var rep = document.getElementById('reply-buttons');
+    rep.querySelectorAll('button, em').forEach(function (b) { b.remove(); });
+    var invited = booking.lineup.filter(function (s) { return s.status === 'invited'; });
+    if (!invited.length || saved) {
+      var e = document.createElement('em'); e.style.color = 'var(--mute)'; e.style.fontSize = '14px'; e.style.fontStyle = 'normal';
+      e.textContent = saved ? 'Reload first.' : 'No pending invites.'; rep.appendChild(e);
+    }
+    if (!saved) invited.forEach(function (s) {
+      var first = PLAYERS[s.playerId].name.split(' ')[0];
+      var a = document.createElement('button'); a.type = 'button'; a.className = 'btn';
+      a.textContent = first + ' accepts';
+      a.addEventListener('click', function () { accept(s.playerId); say('acceptInvite(): ' + first + ' is confirmed.', 'good'); render(); });
+      var c = document.createElement('button'); c.type = 'button'; c.className = 'btn';
+      c.textContent = 'Cancel ' + first;
+      c.addEventListener('click', function () { cancel(s.playerId); say('cancelInvite(): the slot is open again.'); render(); });
+      rep.appendChild(a); rep.appendChild(c);
+    });
+
+    var complete = shown.lineup.every(function (s) { return s.status === 'confirmed'; });
+    document.getElementById('json').textContent =
+      '// localStorage["topane-demo-v1"] → state.bookings[0]' + (saved ? '   (tampered, not yet reloaded)' : '') + '\n' +
+      JSON.stringify(shown, null, 2) +
+      '\n// derived, not saved: isComplete = ' + complete + ', confirmedCount = ' + shown.lineup.filter(function (s) { return s.status === 'confirmed'; }).length;
+  }
+
+  document.querySelectorAll('[data-tamper]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var copy = JSON.parse(JSON.stringify(saved || booking));
+      var kind = b.getAttribute('data-tamper');
+      if (kind === 'keeper') { copy.lineup[0].playerId = 'hawre'; copy.lineup[0].status = 'confirmed'; }
+      if (kind === 'ghost') { copy.lineup[1].playerId = 'ghost'; copy.lineup[1].status = 'invited'; copy.lineup[1].invitedAt = Date.now(); }
+      if (kind === 'price') { copy.total = 1; copy.id = '<img src=x onerror=alert(1)>'; }
+      saved = copy;
+      say('The saved copy was edited by hand. Press Reload to see what the app keeps.');
+      render();
+    });
+  });
+  document.getElementById('reload').addEventListener('click', function () {
+    var raw = saved || booking;
+    var r = sanitize(raw);
+    if (r.ok) {
+      booking = r.booking; saved = null;
+      say('sanitizePersisted kept the booking. id and total were recomputed: ' + booking.id + ', ' + booking.total.toLocaleString('en-US') + ' IQD.', 'good');
+    } else {
+      saved = null; booking = fresh();
+      say('sanitizePersisted dropped the booking (' + r.reason + '). The app starts without it. Showing a fresh booking.', 'bad');
+    }
+    render();
+  });
+  document.getElementById('restart').addEventListener('click', function () { booking = fresh(); saved = null; say(''); render(); });
+  render();
+})();
+</script>
+</body>
+</html>

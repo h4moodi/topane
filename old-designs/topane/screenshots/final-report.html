@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topane: final report (P1–P3)</title>
+<style>
+  :root { --ink: #16181d; --mute: #5b6170; --line: #dfe2e8; --panel: #f6f7f9; --good: #1f8a4c; --warn: #9a5b00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fff; }
+  main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 48px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; max-width: 72ch; }
+  .lede { color: var(--mute); }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; color: var(--mute); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  .up { color: var(--warn); }
+  .note { font-size: 13px; color: var(--mute); }
+  .row { display: grid; grid-template-columns: 220px 1fr; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .shots { display: flex; gap: 16px; flex-wrap: wrap; }
+  figure { margin: 0; width: 260px; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); }
+  figcaption { font-size: 13px; color: var(--mute); margin-top: 6px; }
+  figcaption b { color: var(--ink); }
+  ul { margin: 0 0 12px; padding-left: 20px; }
+  li { margin-bottom: 4px; }
+  @media (max-width: 760px) { .row { grid-template-columns: 1fr; } figure { width: calc(50% - 8px); } }
+  @media print { h2 { break-before: auto; } .row { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Topane: final report after P1, P2 and P3</h1>
+  <p class="lede">Measured on 26 November 2026 from the production build at a 390 × 844 phone viewport. "Before" is the app as it was before P1 (shots taken on 25 November); "after" is the app with all three groups applied.</p>
+
+  <h2>Bundle sizes</h2>
+  <table>
+    <thead><tr><th>Chunk</th><th class="num">Before P1</th><th class="num">After P3</th><th class="num">Change</th></tr></thead>
+    <tbody>
+      <tr><td>Main (index.js), raw</td><td class="num">638,178 B</td><td class="num">651,621 B</td><td class="num up">+13,443 B (+2.1%)</td></tr>
+      <tr><td>Main (index.js), gzip</td><td class="num">208,425 B</td><td class="num">212,454 B</td><td class="num up">+4,029 B (+1.9%)</td></tr>
+      <tr><td>PitchScene.js, raw</td><td class="num">978,936 B</td><td class="num">983,251 B</td><td class="num up">+4,315 B (+0.4%)</td></tr>
+      <tr><td>PitchScene.js, gzip</td><td class="num">258,561 B</td><td class="num">260,531 B</td><td class="num up">+1,970 B (+0.8%)</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Gzip at level 9, the same method as the "before" figures. Vite's build log uses a lower gzip level and prints 214.98 kB (main) and 263.57 kB (PitchScene). PitchScene still loads on demand, after the poster, so it doesn't delay the first screen.</p>
+
+  <h2>Home frame rate at 4× CPU throttling</h2>
+  <p>Headless Chromium on this laptop's Intel Iris Xe GPU, 390 × 844, touch emulation, scrolling Home from the top through the passing move to the sheet's arrival over 3 s. Each run used a fresh profile and scrolled the same range twice.</p>
+  <table>
+    <thead><tr><th>Run (4× CPU)</th><th class="num">Frames per second</th><th class="num">Scene redraws per second</th><th class="num">Worst frame</th><th class="num">Long tasks while scrolling</th></tr></thead>
+    <tbody>
+      <tr><td>Run A, first scroll</td><td class="num">52.3</td><td class="num">45.7</td><td class="num">83 ms</td><td class="num">none</td></tr>
+      <tr><td>Run A, second scroll</td><td class="num">54.7</td><td class="num">46.7</td><td class="num">67 ms</td><td class="num">none</td></tr>
+      <tr><td>Run B, first scroll</td><td class="num">51.3</td><td class="num">44.0</td><td class="num">83 ms</td><td class="num">none</td></tr>
+      <tr><td>Run B, second scroll</td><td class="num">57.4</td><td class="num">49.1</td><td class="num">33 ms</td><td class="num">none</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li><b>Still screen:</b> 0 scene draws in 3 s. Before P1 it redrew every frame (433 frames in 3 s).</li>
+    <li><b>Scene appears</b> 5.0–5.6 s after load at 4× (1.7 s unthrottled, against 3.2 s before P1). The poster shows until then, and the hero text is visible from the start.</li>
+    <li><b>Conditions today:</b> the laptop was on battery and the display had dropped to 60 Hz, so no reading can go above 60. Unthrottled, the same test gave 58.7 and 60 fps, right at that cap. The P1 and P2 runs were at 144 Hz: P1 measured 54–56 scene redraws per second on the first scroll and 72 on the second; P2 measured 49–56. Today's figures are therefore not directly comparable with those.</li>
+    <li><b>No valid "before" reading at 4×:</b> the first measurement, taken before P1, didn't register the old scene's frames, so there's no like-for-like figure to set against these. What was measured before P1: returning to Home froze the page for 1,024 + 579 ms, and a first load froze it for 1,347 ms. Neither happens now.</li>
+  </ul>
+
+  <h2>Before and after screens</h2>
+  <p class="note">The after shots come from a scratch profile holding a copy of the same Akkad booking (TP-261126 477, FastPay, 4 of 5 confirmed), so the content matches. The before shots say "Tomorrow" and the after shots "Today" only because they were taken a day apart.</p>
+
+  <div class="row">
+    <div><h3>Home, top</h3><p class="note">The sheet's "8 nearby · Pitches near you" peek now sits above the tab bar, so the list is discoverable without scrolling (P1.6). The home team wears blue kits that stand apart from the grass and the away team (P2.1). The hero text no longer waits on the intro animation (P1.1).</p></div>
+    <div class="shots">
+      <figure><img src="before-p1/01-home-top.jpg" alt="Home before: hero over the 3D scene, no sign of the list below"><figcaption><b>Before</b></figcaption></figure>
+      <figure><img src="final-after/01-home-top.jpg" alt="Home after: hero over the 3D scene with the Pitches near you peek above the tab bar"><figcaption><b>After</b></figcaption></figure>
+    </div>
+  </div>
+
+  <div class="row">
+    <div><h3>Home, scrolled 650 px</h3><p class="note">Same scroll position in both. Before, the sheet was already sliding over the scene. After, the passing move has reached the shot on goal, and the sheet only starts to rise as the goal lands (P1.5, P1.6).</p></div>
+    <div class="shots">
+      <figure><img src="before-p1/02-home-scrolled-mid.jpg" alt="Home before, scrolled: scene partly covered by the arriving sheet"><figcaption><b>Before</b></figcaption></figure>
+      <figure><img src="final-after/02-home-scrolled-mid.jpg" alt="Home after, scrolled: the forward shooting at goal, sheet docked at the bottom"><figcaption><b>After</b></figcaption></figure>
+    </div>
+  </div>
+
+  <div class="row">
+    <div><h3>Home, sheet arrived</h3><p class="note">Scrolled until the sheet's top sits near y = 320 (1,050 px before, 1,070 px after). "Fill your lineup" is now secondary, leaving Search as the one orange-filled action on Home (P2). "Pitches near you" gains the List/Map switch (P2), which also works with the arrow keys (P3).</p></div>
+    <div class="shots">
+      <figure><img src="before-p1/03-home-scrolled-sheet.jpg" alt="Home before: next match card with an orange Fill your lineup button"><figcaption><b>Before</b></figcaption></figure>
+      <figure><img src="final-after/03-home-scrolled-sheet.jpg" alt="Home after: next match card with a secondary Fill your lineup button and a List/Map switch"><figcaption><b>After</b></figcaption></figure>
+    </div>
+  </div>
+
+  <div class="row">
+    <div><h3>Map</h3><p class="note">Before, Safeen was pre-selected in a panel under the map that led to the pitch page, where you picked a time. After, the map opens with nothing selected; tapping a pin opens a sheet with the venue and its next three free times, and a time goes straight to Review (P2). The Map tab stays highlighted through the booking flow (P3).</p></div>
+    <div class="shots">
+      <figure><img src="before-p1/04-map.jpg" alt="Map before: map with Safeen shown in a Selected pitch panel"><figcaption><b>Before</b></figcaption></figure>
+      <figure><img src="final-after/04-map.jpg" alt="Map after, as it opens: map only"><figcaption><b>After</b>, as it opens</figcaption></figure>
+      <figure><img src="final-after/04b-map-pin-tapped.jpg" alt="Map after, Safeen pin tapped: sheet with venue and next free times"><figcaption><b>After</b>, Safeen's pin tapped</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="row">
+    <div><h3>Fill Pitch Spot</h3><p class="note">The per-row Invite buttons are now secondary (outline, orange text, plus icon), so "View Lineup" is the only orange-filled action. Invited and In lineup states share the same style on Players (P2). Search field borders and row buttons meet 3:1 contrast and 44 px targets (P2).</p></div>
+    <div class="shots">
+      <figure><img src="before-p1/05-fill-pitch-spot.jpg" alt="Fill Pitch Spot before: orange Invite buttons competing with View Lineup"><figcaption><b>Before</b></figcaption></figure>
+      <figure><img src="final-after/05-fill-pitch-spot.jpg" alt="Fill Pitch Spot after: outlined Invite buttons, View Lineup the only orange button"><figcaption><b>After</b></figcaption></figure>
+    </div>
+  </div>
+
+  <div class="row">
+    <div><h3>Booking confirmed</h3><p class="note">The content is unchanged for a FastPay booking. The tab bar now shows where you came from: this shot was opened from Fill Pitch Spot, so Matches stays highlighted, where before Home lit up for any booking screen (P3). Straight after paying, a football rolls across once (P2; not shown on a revisit), and cash bookings say "Pay at venue" (P2).</p></div>
+    <div class="shots">
+      <figure><img src="before-p1/06-booking-confirmed.jpg" alt="Booking confirmed before: Home tab highlighted"><figcaption><b>Before</b></figcaption></figure>
+      <figure><img src="final-after/06-booking-confirmed.jpg" alt="Booking confirmed after: Matches tab highlighted"><figcaption><b>After</b></figcaption></figure>
+    </div>
+  </div>
+</main>
+</body>
+</html>

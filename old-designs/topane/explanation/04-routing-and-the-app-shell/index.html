@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Routing and the app shell · Topane architecture</title>
+<meta name="description" content="How Topane maps addresses to screens with hash routing, the nested route table, why every URL parameter is validated, filters kept in the URL, and everything the AppShell does around each screen.">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .matcher-out { display: grid; gap: 10px; }
+  .matcher-row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: start; font-size: 15px; }
+  .matcher-row > span:first-child { color: var(--mute); font-size: 14px; padding-top: 2px; }
+  .lecture .checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .lecture .checks li { margin: 0; display: flex; gap: 10px; align-items: baseline; }
+  .checks .mk { flex-shrink: 0; width: 16px; font-weight: 800; }
+  .checks .ok { color: var(--turf); } .checks .no { color: var(--danger); } .checks .info { color: var(--mute); }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; }
+  .examples button { min-height: 34px; padding: 0 12px; font-family: var(--mono); font-size: 12.5px; font-weight: 500; }
+  #url-in { flex: 1; min-width: 240px; }
+  @media (max-width: 640px) { .matcher-row { grid-template-columns: 1fr; gap: 4px; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-start" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-bib" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b35"/></marker>
+    <marker id="ar-turf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34c77b"/></marker>
+    <marker id="ar-sky" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6fa8ff"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="../index.html">Topane<span>.</span></a>
+    <span class="where">Lecture 4 of 11: Routing and the app shell</span>
+    <nav aria-label="Lecture">
+      <a href="../03-react-and-components/index.html">Previous</a>
+      <a href="../index.html">Contents</a>
+      <a href="../05-state-and-persistence/index.html">Next</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <div class="lecture-head">
+    <div class="shirt" aria-hidden="true">04</div>
+    <h1>Routing and the app shell</h1>
+    <p class="lede">A single-page app still needs addresses: links you can share, a back button that works, a reload that lands you where you were. Today we see how Topane maps addresses to screens, why every piece of an address is treated as untrusted input, and what the shell does around every screen so that each page can focus on its own job.</p>
+  </div>
+
+  <ol class="strip" aria-label="All lectures">
+    <li><a href="../01-the-big-picture/index.html" title="The big picture">1</a></li>
+    <li><a href="../02-build-and-tooling/index.html" title="Build and tooling">2</a></li>
+    <li><a href="../03-react-and-components/index.html" title="React and components">3</a></li>
+    <li><a href="../04-routing-and-the-app-shell/index.html" aria-current="page" title="Routing and the app shell">4</a></li>
+    <li><a href="../05-state-and-persistence/index.html" title="State and persistence">5</a></li>
+    <li><a href="../06-the-domain-data-and-time/index.html" title="The domain: data and time">6</a></li>
+    <li><a href="../07-the-two-task-flows/index.html" title="The two task flows">7</a></li>
+    <li><a href="../08-styling-and-the-design-system/index.html" title="Styling and the design system">8</a></li>
+    <li><a href="../09-motion-and-scroll/index.html" title="Motion and scroll">9</a></li>
+    <li><a href="../10-the-3d-scene/index.html" title="The 3D scene">10</a></li>
+    <li><a href="../11-quality-security-access-tests/index.html" title="Quality: security, access, tests">11</a></li>
+  </ol>
+
+  <!-- ============================================================ 4.1 -->
+  <h2><span class="sec">4.1</span>What a router does</h2>
+
+  <p>In Lecture 1 we said the browser loads one HTML page and never fetches another. Yet Topane has a dozen screens, each with its own address. Reconciling those two facts is the job of a <dfn>client-side router</dfn>. It does three things:</p>
+  <ol>
+    <li><strong>Reads the address</strong> and decides which component to render.</li>
+    <li><strong>Changes the address without a page load</strong> when you click a link, so the back button and bookmarks still work.</li>
+    <li><strong>Listens for address changes</strong> (back, forward, a pasted URL) and re-renders the matching screen.</li>
+  </ol>
+  <p>Topane uses <strong>React Router</strong>. It turns the current address into React state, so a change of address is just another state change that triggers the render cycle from Lecture 3.</p>
+
+  <!-- ============================================================ 4.2 -->
+  <h2><span class="sec">4.2</span>Why the addresses have a <code>#</code> in them</h2>
+
+  <p>Every Topane address contains <code>/#/</code>. That is a deliberate choice called <dfn>hash routing</dfn>, and to understand it you need to know which part of a URL the server actually sees.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 250" role="img" aria-labelledby="f41t">
+      <title id="f41t">The address http://localhost:5173/#/book/safeen/2026-11-22/19. The part before the hash is sent to the host. The hash and everything after it stays in the browser, where the router splits it into the route name book and the parameters pitchId safeen, date 2026-11-22 and hour 19.</title>
+      <path d="M160 70 v-10 H446 v10" class="rule" style="stroke:var(--sky);stroke-opacity:1"/>
+      <text x="303" y="48" text-anchor="middle" class="s t-sky">sent to the host in the HTTP request</text>
+      <path d="M446 70 v-10 H797 v10" class="rule" style="stroke:var(--bib);stroke-opacity:1"/>
+      <text x="621" y="48" text-anchor="middle" class="s t-bib">the hash: never leaves the browser</text>
+
+      <g style="font-family:var(--mono);font-size:21px">
+        <text x="160" y="104" textLength="273" lengthAdjust="spacingAndGlyphs" class="t-sky" style="font-size:21px;font-family:var(--mono)">http://localhost:5173</text>
+        <text x="433" y="104" textLength="13" lengthAdjust="spacingAndGlyphs" class="t-sky" style="font-size:21px;font-family:var(--mono)">/</text>
+        <text x="446" y="104" textLength="13" lengthAdjust="spacingAndGlyphs" class="t-bib" style="font-size:21px;font-family:var(--mono)">#</text>
+        <text x="459" y="104" textLength="65" lengthAdjust="spacingAndGlyphs" style="font-size:21px;font-family:var(--mono)">/book</text>
+        <text x="524" y="104" textLength="91" lengthAdjust="spacingAndGlyphs" style="font-size:21px;font-family:var(--mono)">/safeen</text>
+        <text x="615" y="104" textLength="143" lengthAdjust="spacingAndGlyphs" style="font-size:21px;font-family:var(--mono)">/2026-11-22</text>
+        <text x="758" y="104" textLength="39" lengthAdjust="spacingAndGlyphs" style="font-size:21px;font-family:var(--mono)">/19</text>
+      </g>
+
+      <path d="M461 120 v8 H522 v-8" class="rule"/>
+      <path d="M526 120 v8 H613 v-8" class="rule" style="stroke:var(--turf);stroke-opacity:1"/>
+      <path d="M617 120 v8 H756 v-8" class="rule" style="stroke:var(--turf);stroke-opacity:1"/>
+      <path d="M760 120 v8 H797 v-8" class="rule" style="stroke:var(--turf);stroke-opacity:1"/>
+      <text x="491" y="150" text-anchor="middle" class="s">route</text>
+      <text x="569" y="150" text-anchor="middle" class="m t-turf">:pitchId</text>
+      <text x="686" y="150" text-anchor="middle" class="m t-turf">:date</text>
+      <text x="800" y="150" text-anchor="middle" class="m t-turf">:hour</text>
+
+      <text x="480" y="200" text-anchor="middle" class="s">pattern in main.tsx:  book/:pitchId/:date/:hour  →  &lt;Review /&gt;</text>
+      <text x="480" y="226" text-anchor="middle" class="s">the router hands Review { pitchId: 'safeen', date: '2026-11-22', hour: '19' }, all strings</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 4.1.</b> Anatomy of a Topane address. The browser sends only the blue part to the host. Everything from <code>#</code> onward, the <dfn>fragment</dfn>, is kept locally. The router reads it and splits it into a route and its parameters.</figcaption>
+  </figure>
+
+  <p>This matters for hosting. With ordinary routing, the address would be <code>/book/safeen/…</code>. If you reload that page, the browser asks the host for a file called <code>/book/safeen/…</code>, which does not exist, and you get a 404 unless the host is configured to answer every unknown path with <code>index.html</code>. With hash routing, a reload only ever asks for <code>/</code>. Any static host works with no configuration, and so does opening the built file straight from disk.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Router</th><th>Address looks like</th><th>Needs host config?</th><th>Used in Topane</th></tr></thead>
+      <tbody>
+        <tr><td><code>BrowserRouter</code></td><td><code>/matches</code></td><td>Yes, a rewrite to <code>index.html</code></td><td>No</td></tr>
+        <tr><td><code>HashRouter</code></td><td><code>/#/matches</code></td><td>No</td><td>Normal build</td></tr>
+        <tr><td><code>MemoryRouter</code></td><td>Address bar never changes</td><td>No</td><td>Single-file build</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="note">
+    <span class="who">The trade-off</span>
+    Hash URLs look a little less tidy and cannot be server-rendered, since the server never sees the route. For a client-only demo that loses nothing, and avoiding host configuration is a real gain.
+  </aside>
+
+  <!-- ============================================================ 4.3 -->
+  <h2><span class="sec">4.3</span>The route table</h2>
+
+  <p>All the addresses the app understands are declared in one place, at the top of <code>main.tsx</code>. It is a short, flat list nested inside a single parent:</p>
+
+<figure class="code"><figcaption><span class="path">src/main.tsx</span><span>lines 58–76</span></figcaption><pre>const routes = (
+  &lt;Routes&gt;
+    <mark>&lt;Route element={&lt;AppShell /&gt;}&gt;</mark>                                 <i>// layout route: no path of its own</i>
+      &lt;Route <b>index</b> element={&lt;Home /&gt;} /&gt;                            <i>// exactly "/"</i>
+      &lt;Route path="pitches" element={&lt;Pitches /&gt;} /&gt;
+      &lt;Route path="pitch/<b>:pitchId</b>" element={&lt;PitchDetail /&gt;} /&gt;      <i>// a dynamic segment</i>
+      &lt;Route path="book/:pitchId/:date/:hour" element={&lt;Review /&gt;} /&gt;
+      &lt;Route path="booking/:slug" element={&lt;Confirmation /&gt;} /&gt;
+      &lt;Route path="lineup/:slug" element={&lt;Lineup /&gt;} /&gt;
+      &lt;Route path="invite/:slug" element={&lt;Invite /&gt;} /&gt;
+      &lt;Route path="match/:slug" element={&lt;Spectator /&gt;} /&gt;
+      &lt;Route path="matches" element={&lt;Matches /&gt;} /&gt;
+      &lt;Route path="map" element={&lt;MapPage /&gt;} /&gt;
+      &lt;Route path="players" element={&lt;Players /&gt;} /&gt;
+      &lt;Route path="account" element={&lt;Account /&gt;} /&gt;
+      &lt;Route path="<b>*</b>" element={&lt;NotFound /&gt;} /&gt;                     <i>// anything else</i>
+    &lt;/Route&gt;
+  &lt;/Routes&gt;
+);</pre></figure>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 470" role="img" aria-labelledby="f42t">
+      <title id="f42t">The route tree. AppShell is a layout route with thirteen children. Five routes form flow 1 (home, pitches, pitch, book, booking), three form flow 2 (lineup, invite, match), four are tabs, and an asterisk route catches everything else.</title>
+      <rect x="20" y="200" width="200" height="74" rx="12" class="box"/>
+      <text x="40" y="230" class="h">AppShell</text>
+      <text x="40" y="252" class="s">layout route, no path</text>
+
+      <g>
+        <text x="330" y="26" class="s">path</text><text x="600" y="26" class="s">renders</text><text x="830" y="26" class="s">part of</text>
+      </g>
+      <g id="rows">
+        <rect x="300" y="36" width="640" height="28" rx="8" class="box focus"/><text x="316" y="55" class="m">(index)  /</text><text x="600" y="55">Home</text><text x="830" y="55" class="s t-bib">flow 1</text>
+        <rect x="300" y="68" width="640" height="28" rx="8" class="box focus"/><text x="316" y="87" class="m">pitches</text><text x="600" y="87">Pitches</text><text x="830" y="87" class="s t-bib">flow 1</text>
+        <rect x="300" y="100" width="640" height="28" rx="8" class="box focus"/><text x="316" y="119" class="m">pitch/:pitchId</text><text x="600" y="119">PitchDetail</text><text x="830" y="119" class="s t-bib">flow 1</text>
+        <rect x="300" y="132" width="640" height="28" rx="8" class="box focus"/><text x="316" y="151" class="m">book/:pitchId/:date/:hour</text><text x="600" y="151">Review</text><text x="830" y="151" class="s t-bib">flow 1</text>
+        <rect x="300" y="164" width="640" height="28" rx="8" class="box focus"/><text x="316" y="183" class="m">booking/:slug</text><text x="600" y="183">Confirmation</text><text x="830" y="183" class="s t-bib">flow 1</text>
+        <rect x="300" y="204" width="640" height="28" rx="8" class="box data"/><text x="316" y="223" class="m">lineup/:slug</text><text x="600" y="223">Lineup</text><text x="830" y="223" class="s t-turf">flow 2</text>
+        <rect x="300" y="236" width="640" height="28" rx="8" class="box data"/><text x="316" y="255" class="m">invite/:slug</text><text x="600" y="255">Invite</text><text x="830" y="255" class="s t-turf">flow 2</text>
+        <rect x="300" y="268" width="640" height="28" rx="8" class="box data"/><text x="316" y="287" class="m">match/:slug</text><text x="600" y="287">Spectator</text><text x="830" y="287" class="s t-turf">flow 2</text>
+        <rect x="300" y="308" width="640" height="28" rx="8" class="box"/><text x="316" y="327" class="m">matches</text><text x="600" y="327">Matches</text><text x="830" y="327" class="s">tab</text>
+        <rect x="300" y="340" width="640" height="28" rx="8" class="box"/><text x="316" y="359" class="m">map</text><text x="600" y="359">MapPage</text><text x="830" y="359" class="s">tab</text>
+        <rect x="300" y="372" width="640" height="28" rx="8" class="box"/><text x="316" y="391" class="m">players</text><text x="600" y="391">Players</text><text x="830" y="391" class="s">tab</text>
+        <rect x="300" y="404" width="640" height="28" rx="8" class="box"/><text x="316" y="423" class="m">account</text><text x="600" y="423">Account</text><text x="830" y="423" class="s">tab</text>
+        <rect x="300" y="436" width="640" height="28" rx="8" class="box ghost"/><text x="316" y="455" class="m">*</text><text x="600" y="455">NotFound</text><text x="830" y="455" class="s">fallback</text>
+      </g>
+      <path d="M220 237 C260 237 260 50 298 50" class="wire mute"/>
+      <path d="M220 237 C260 237 260 218 298 218" class="wire mute"/>
+      <path d="M220 237 C260 237 260 322 298 322" class="wire mute"/>
+      <path d="M220 237 C260 237 260 450 298 450" class="wire mute"/>
+    </svg>
+    </div>
+    <figcaption><b>Figure 4.2.</b> The route tree, grouped by task flow. Flow 1 uses pitch ids and times in its addresses; flow 2 uses booking slugs. Every child renders <em>inside</em> AppShell.</figcaption>
+  </figure>
+
+  <h3>Three kinds of route</h3>
+  <ul>
+    <li><strong>The layout route</strong> (<code>&lt;Route element={&lt;AppShell /&gt;}&gt;</code>) has no <code>path</code>. It matches whenever any child matches, renders <code>AppShell</code>, and gives it the matched child to place inside. This is how every screen gets the same navigation bars without each page including them.</li>
+    <li><strong>Dynamic segments</strong> start with a colon. <code>pitch/:pitchId</code> matches <code>pitch/safeen</code> and <code>pitch/anything-at-all</code>, and the page reads the value with <code>useParams()</code>.</li>
+    <li><strong>The splat route</strong> <code>*</code> matches whatever nothing else did. React Router ranks routes by specificity, so <code>*</code> only wins as a last resort, wherever it appears in the list.</li>
+  </ul>
+
+  <!-- ============================================================ 4.4 -->
+  <h2><span class="sec">4.4</span>Matching is only the first check</h2>
+
+  <p>Look again at Figure 4.1. The router happily matches <code>pitch/anything-at-all</code>. Matching only proves the address has the right <em>shape</em>. Whether <code>anything-at-all</code> is a real pitch is a different question, and the router cannot answer it. The page has to.</p>
+
+  <p>Try it. The panel below reproduces Topane's route table and the checks each page performs, using the same rules as the real code. Type an address, or pick an example.</p>
+
+  <figure class="board wide">
+    <div class="widget">
+      <div class="controls">
+        <label for="url-in" class="sr-only" style="position:absolute;left:-9999px">Address after the domain</label>
+        <input id="url-in" type="text" value="#/book/safeen/TODAY/21" spellcheck="false" autocomplete="off">
+        <button class="btn primary" id="url-go" type="button">Match</button>
+      </div>
+      <div class="examples" id="examples" aria-label="Example addresses"></div>
+      <div class="matcher-out" id="matcher-out" aria-live="polite"></div>
+    </div>
+    <figcaption><b>Figure 4.3.</b> A working model of the route table. Green ticks are checks that passed, red crosses are where the page gives up and shows <code>NotFound</code> or an explanation. The slot-availability check uses the same hash function as <code>lib/time.ts</code>, so the results match the real app.</figcaption>
+  </figure>
+
+  <h3>Every parameter is user input</h3>
+  <p>Anyone can type anything into an address bar. So each page that reads parameters checks them before using them. <code>Review</code> is the strictest, because it is the screen that charges money:</p>
+
+<figure class="code"><figcaption><span class="path">src/pages/Review.tsx</span><span>lines 35–39</span></figcaption><pre><i>// Every route parameter is checked before anything is shown or charged.</i>
+const pitch = getPitch(params.pitchId);                                     <i>// known id?</i>
+const dateKey = params.date &amp;&amp; parseDateKey(params.date) ? params.date : null;  <i>// real calendar day?</i>
+const hour = parseHour(params.hour);                                        <i>// whole number, opening hour?</i>
+<mark>if (!pitch || !dateKey || hour === null) return &lt;NotFound /&gt;;</mark></pre></figure>
+
+  <p>The booking pages use a regular expression instead. A booking id looks like <code>TP-291026 074</code>; with the space it cannot sit in a URL nicely, so it travels as a <dfn>slug</dfn>, <code>TP-291026-074</code>. <code>useBooking</code> refuses to even search the store unless the slug matches the exact pattern:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/store.ts</span><span>lines 258–267</span></figcaption><pre>const SLUG = <mark>/^TP-\d{6}-\d{3}$/</mark>;
+
+<i>/** Booking ids read "TP-291026 074"; in a route they become "TP-291026-074". */</i>
+export function bookingSlug(id: string): string {
+  return id.replace(/\s+/g, '-');
+}
+
+export function useBooking(slug: string | undefined): Booking | undefined {
+  return useTopane((s) =&gt; (slug &amp;&amp; <mark>SLUG.test(slug)</mark> ? s.bookings.find((b) =&gt; bookingSlug(b.id) === slug) : undefined));
+}</pre></figure>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>The router answers "which screen?"; the screen answers "is this input valid?". Keep the two jobs separate. A route pattern is not validation: <code>:hour</code> will happily match <code>1e1</code>, <code>19.5</code> or <code>-3</code>.</p>
+  </div>
+
+  <aside class="note">
+    <span class="who">Navigation state is input too</span>
+    The "Change" link on the review screen passes the chosen date to the pitch screen in hidden navigation state. <code>PitchDetail</code> still checks it with <code>dateFromState</code>: it must be a string, a real day and within the booking window, or it is ignored.
+  </aside>
+
+  <!-- ============================================================ 4.5 -->
+  <h2><span class="sec">4.5</span>Filters belong in the address</h2>
+
+  <p>The Pitches screen has a search box, a size filter, three facility filters and a sort order. It would be natural to keep them in <code>useState</code>. Topane keeps them in the <dfn>query string</dfn> instead: <code>#/pitches?q=ankawa&amp;sort=price&amp;has=Lights</code>.</p>
+
+<figure class="code"><figcaption><span class="path">src/pages/Pitches.tsx</span><span>lines 23–43, abridged</span></figcaption><pre>function <mark>pick</mark>&lt;T extends string&gt;(value: string | null, allowed: readonly { id: T }[], fallback: T): T {
+  return allowed.some((a) =&gt; a.id === value) ? (value as T) : fallback;   <i>// whitelist or default</i>
+}
+
+export function Pitches() {
+  <i>// Filters live in the URL so Back returns to the same list.</i>
+  const [params, setParams] = <mark>useSearchParams()</mark>;
+  const q = (params.get('q') ?? '').slice(0, 60);
+  const sort = pick&lt;Sort&gt;(params.get('sort'), SORTS, 'distance');
+  const format = pick&lt;Format&gt;(params.get('format'), FORMATS, 'all');
+  …
+  const update = (key: string, value: string | null) =&gt; {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { <b>replace: true</b> });
+  };</pre></figure>
+
+  <p>Three benefits follow:</p>
+  <ul>
+    <li><strong>Back works.</strong> Open a pitch from a filtered list and press back: the list comes back filtered, because the filters are in the address you return to.</li>
+    <li><strong>The home search box needs no shared state.</strong> It simply navigates to <code>/pitches?q=…</code>. The two screens communicate through the URL.</li>
+    <li><strong>Filtered lists can be shared</strong> as links.</li>
+  </ul>
+  <p><code>replace: true</code> means typing in the search box <em>replaces</em> the current history entry instead of adding one per keystroke. Otherwise, pressing back after typing "ankawa" would step back through "ankaw", "anka", "ank"…</p>
+
+  <!-- ============================================================ 4.6 -->
+  <h2><span class="sec">4.6</span>Moving between screens</h2>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Tool</th><th>When to use it</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>&lt;Link to&gt;</code></td><td>The user clicks something that goes somewhere.</td><td><code>PitchCard</code> → <code>/pitch/safeen</code></td></tr>
+        <tr><td><code>&lt;NavLink&gt;</code></td><td>A link that knows whether it is the current page.</td><td>Navigation bars, with <code>aria-current="page"</code></td></tr>
+        <tr><td><code>navigate(to)</code></td><td>Code decides to move, usually after an action.</td><td>Book Now → <code>/book/…</code></td></tr>
+        <tr><td><code>navigate(to, { replace: true })</code></td><td>The current screen should not be reachable with back.</td><td>After paying → <code>/booking/…</code></td></tr>
+        <tr><td><code>&lt;Link state={…}&gt;</code></td><td>Pass a hint to the next screen without putting it in the URL.</td><td>Review's "Change" link carries the date</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>The <code>replace</code> after payment deserves a moment's thought. Without it, pressing back on the confirmation screen would return you to the payment screen for a slot you have just booked. With it, the payment screen is removed from history, which is what a user expects.</p>
+
+  <!-- ============================================================ 4.7 -->
+  <h2><span class="sec">4.7</span>The app shell</h2>
+
+  <p>Because <code>AppShell</code> is the layout route, it renders on every screen and stays mounted while pages come and go. Anything that should happen on every screen lives here, which keeps the pages small. Here is what it puts on screen:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 430" role="img" aria-labelledby="f44t">
+      <title id="f44t">The parts of the screen owned by AppShell on a phone and on a desktop. Phone: top bar with the wordmark, toasts, the animated main area holding the current page, the page's own action bar, and the bottom tab bar. Desktop: a top navigation bar instead of the tab bar.</title>
+      <text x="40" y="24" class="c">Phone</text>
+      <rect x="40" y="36" width="250" height="380" rx="26" class="box plat"/>
+      <rect x="56" y="54" width="218" height="34" rx="8" class="box"/>
+      <text x="68" y="76" class="s">MobileTopBar</text>
+      <rect x="86" y="96" width="158" height="24" rx="12" class="box"/>
+      <text x="165" y="113" text-anchor="middle" class="s">Toasts</text>
+      <rect x="56" y="128" width="218" height="180" rx="8" class="box focus"/>
+      <text x="68" y="150" class="h">motion.main</text>
+      <text x="68" y="172" class="s">the current page</text>
+      <text x="68" y="190" class="s">(the outlet)</text>
+      <rect x="56" y="316" width="218" height="38" rx="8" class="box ghost"/>
+      <text x="68" y="340" class="s">ActionBar, owned by the page</text>
+      <rect x="56" y="362" width="218" height="40" rx="8" class="box"/>
+      <text x="68" y="387" class="s">TabBar</text>
+
+      <text x="360" y="24" class="c">Desktop</text>
+      <rect x="360" y="36" width="560" height="300" rx="14" class="box plat"/>
+      <rect x="376" y="52" width="528" height="36" rx="8" class="box"/>
+      <text x="390" y="75" class="s">DesktopNav: wordmark, five tabs, location</text>
+      <rect x="560" y="96" width="160" height="24" rx="12" class="box"/>
+      <text x="640" y="113" text-anchor="middle" class="s">Toasts</text>
+      <rect x="376" y="128" width="528" height="192" rx="8" class="box focus"/>
+      <text x="392" y="152" class="h">motion.main</text>
+      <text x="392" y="174" class="s">the current page; fades out and in on every navigation,</text>
+      <text x="392" y="192" class="s">receives keyboard focus when it mounts</text>
+
+      <text x="360" y="372" class="h">Also in AppShell, with nothing on screen:</text>
+      <text x="360" y="396" class="s">smooth wheel scrolling (Lenis)  ·  invite replies (the simulator)  ·  html[data-motion]</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 4.4.</b> What the shell owns on each form factor. Pages own only what is inside the orange area, plus their optional action bar. Navigation, announcements and transitions are never the page's problem.</figcaption>
+  </figure>
+
+  <h3>Page transitions that do not lose the old page</h3>
+
+<figure class="code"><figcaption><span class="path">src/components/AppShell.tsx</span><span>lines 234–281, abridged</span></figcaption><pre>export function AppShell() {
+  const location = useLocation();
+  const outlet = <mark>useOutlet()</mark>;                  <i>// the matched page, as an element</i>
+  …
+  return (
+    &lt;MotionConfig reducedMotion={reduced ? 'always' : 'never'}&gt;
+      &lt;DesktopNav active={active} /&gt;
+      &lt;MobileTopBar /&gt;
+      &lt;AnimatePresence mode="wait" initial={false} onExitComplete={scrollToTop}&gt;
+        &lt;motion.main
+          <mark>key={location.pathname}</mark>          <i>// new path = new main = exit + enter</i>
+          ref={focusOnMount}
+          tabIndex={-1}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        &gt;
+          {outlet}
+        &lt;/motion.main&gt;
+      &lt;/AnimatePresence&gt;
+      &lt;TabBar active={active} /&gt;
+      &lt;Toasts /&gt;
+    &lt;/MotionConfig&gt;
+  );
+}</pre></figure>
+
+  <p>The <code>key</code> is the trick. When the path changes, React sees a <code>main</code> with a new key, treats it as a different element, and <code>AnimatePresence</code> keeps the old one on screen long enough to fade it out. <code>mode="wait"</code> means the new page waits until the old one has gone.</p>
+
+  <p>Why <code>useOutlet()</code> rather than the more common <code>&lt;Outlet /&gt;</code>? <code>&lt;Outlet /&gt;</code> always renders the page for the <em>current</em> address. During the fade-out, the old <code>main</code> would therefore re-render with the <em>new</em> page inside it, and you would see the new page fade out and then fade in again. <code>useOutlet()</code> returns the page as a value at render time, so the exiting <code>main</code> keeps the element it was created with.</p>
+
+  <h3>Focus moves with you</h3>
+  <p>When a sighted user taps a link, they see the new screen. A keyboard or screen-reader user needs to be <em>told</em>. So each new <code>main</code> takes focus as it mounts:</p>
+
+<figure class="code"><figcaption><span class="path">src/components/AppShell.tsx</span><span>lines 251–255</span></figcaption><pre><i>// Each screen is a freshly mounted &lt;main&gt;. When one mounts after a navigation,</i>
+<i>// move keyboard and screen-reader focus into it.</i>
+const focusOnMount = useCallback((el: HTMLElement | null) =&gt; {
+  if (el &amp;&amp; <mark>mounted.current</mark>) el.focus({ preventScroll: true });
+}, []);</pre></figure>
+
+  <p><code>tabIndex={-1}</code> makes the <code>main</code> focusable by code but not by tabbing. <code>mounted.current</code> skips the very first page load, where stealing focus would be unexpected. And <code>onExitComplete={scrollToTop}</code> resets the scroll position only after the old page has faded, so you never see the old page jump.</p>
+
+  <h3>Which tab is "current"?</h3>
+  <p>Flow screens do not have tabs of their own, so the shell decides which tab to highlight from the first part of the path:</p>
+
+<figure class="code"><figcaption><span class="path">src/components/AppShell.tsx</span><span>lines 135–143</span></figcaption><pre><i>/** Flow screens stay under the tab they were started from. */</i>
+function activeTab(pathname: string): TabId {
+  const first = pathname.split('/')[1] ?? '';
+  if (['matches', 'lineup', 'invite', 'match'].includes(first)) return 'matches';
+  if (first === 'map') return 'map';
+  if (first === 'players') return 'players';
+  if (first === 'account') return 'account';
+  <mark>return 'home';</mark>                                <i>// pitches, pitch, book, booking …</i>
+}</pre></figure>
+
+  <p>So the whole booking flow stays under Home, and the whole lineup flow stays under Matches, which is where a user would look for it later.</p>
+
+  <h3>Announcements</h3>
+  <p>When an invited player accepts, a short message appears at the top: "Rebin Aziz accepted your invite". Any code can trigger one by calling <code>announce(text)</code>. Behind it is a tiny separate Zustand store holding at most two messages, rendered in a container with <code>role="status"</code> and <code>aria-live="polite"</code>, so screen readers read each message aloud too. Each message removes itself after 2.6 seconds.</p>
+
+  <div class="try">
+    <span class="label">Try it yourself</span>
+    <p>In the running app, open the Pitches tab, filter by "Showers" and sort by "Cheapest". Look at the address bar. Open a pitch, then press the browser's back button: the filters survive. Now paste <code>#/pitch/wembley</code> into the address bar and confirm you get the "Off the pitch" screen rather than a crash.</p>
+  </div>
+
+  <!-- ============================================================ recall -->
+  <section class="recall" aria-labelledby="recall-h">
+    <h2 id="recall-h"><span class="sec">Before the next lecture</span>Check your understanding</h2>
+
+    <details><summary>Why does reloading <code>/#/matches</code> work on any static host, while reloading <code>/matches</code> might give a 404?</summary>
+      <div><p>The browser never sends the fragment (from <code>#</code> onward) to the server. Reloading <code>/#/matches</code> requests <code>/</code>, which exists. Reloading <code>/matches</code> requests a file called <code>matches</code>, which does not, unless the host rewrites unknown paths to <code>index.html</code>.</p></div></details>
+
+    <details><summary>The address <code>#/book/safeen/2026-02-30/19</code> matches a route. What does the user see, and which code decides?</summary>
+      <div><p>The <code>NotFound</code> screen. The route pattern matches, but <code>Review</code> calls <code>parseDateKey</code>, which rejects 30 February because it is not a real calendar day, so <code>dateKey</code> is null and the page returns <code>&lt;NotFound /&gt;</code>.</p></div></details>
+
+    <details><summary>What is a layout route, and what does it give Topane?</summary>
+      <div><p>A route with an element but no path. It matches whenever one of its children does and renders around them. Topane's single layout route renders <code>AppShell</code>, so every screen gets the same navigation, transitions, focus handling and toasts without repeating them.</p></div></details>
+
+    <details><summary>Why are the Pitches filters kept in the query string instead of component state?</summary>
+      <div><p>So that back returns to the same filtered list, the home search can hand off a query just by navigating, and filtered lists can be shared as links. Values are still whitelisted with <code>pick()</code> because the URL is user input.</p></div></details>
+
+    <details><summary>What would go wrong if AppShell used <code>&lt;Outlet /&gt;</code> inside the animated <code>main</code>?</summary>
+      <div><p>During the exit animation the old <code>main</code> would re-render with the new route's page, so the new page would fade out and then fade in. <code>useOutlet()</code> captures the element at render time, so the exiting <code>main</code> keeps showing the old page.</p></div></details>
+
+    <details><summary>Why does Review navigate to the confirmation with <code>replace: true</code>?</summary>
+      <div><p>So the payment screen is removed from history. Pressing back on the confirmation then skips it, instead of showing a payment screen for a slot that is already booked.</p></div></details>
+  </section>
+
+  <nav class="next-prev" aria-label="Lecture navigation">
+    <a href="../03-react-and-components/index.html"><span class="dir">Previous lecture</span><span class="ttl">3. React and components</span></a>
+    <a class="next" href="../05-state-and-persistence/index.html"><span class="dir">Next lecture</span><span class="ttl">5. State and persistence</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+
+<script>
+(function () {
+  // The same rules as src/lib/time.ts, src/lib/data.ts and src/lib/store.ts.
+  var PITCH_IDS = ['safeen', 'akkad', 'shorsh', 'gulan', 'bakhtiari', 'dreamcity', 'havalan', 'nishtiman'];
+  var OPEN_HOURS = [14, 15, 16, 17, 18, 19, 20, 21];
+  var SLUG = /^TP-\d{6}-\d{3}$/;
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function toDateKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parseDateKey(key) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key || '');
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    var date = new Date(y, mo - 1, d);
+    if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
+    return date;
+  }
+  function parseHour(raw) {
+    if (!raw || !/^\d{1,2}$/.test(raw)) return null;
+    var h = Number(raw);
+    return OPEN_HOURS.indexOf(h) >= 0 ? h : null;
+  }
+  function upcomingKeys(now) {
+    var out = [];
+    for (var i = 0; i < 5; i++) out.push(toDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)));
+    return out;
+  }
+  function hashString(input) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < input.length; i++) { h ^= input.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return h >>> 0;
+  }
+  function slotState(pitchId, dateKey, hour, now) {
+    var start = parseDateKey(dateKey); start.setHours(hour, 0, 0, 0);
+    if (start.getTime() <= now.getTime()) return 'passed';
+    if (hashString(pitchId + '|' + dateKey + '|' + hour) % 100 < 34) return 'booked';
+    return 'available';
+  }
+
+  var now = new Date();
+  var today = toDateKey(now);
+  var tomorrow = toDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+
+  // Find an hour tomorrow that the sample data marks as taken, to show the "Slot not available" path.
+  var taken = { pitch: 'akkad', hour: 20 };
+  outer: for (var pi = 0; pi < PITCH_IDS.length; pi++) {
+    for (var hi = 0; hi < OPEN_HOURS.length; hi++) {
+      if (slotState(PITCH_IDS[pi], tomorrow, OPEN_HOURS[hi], now) === 'booked') { taken = { pitch: PITCH_IDS[pi], hour: OPEN_HOURS[hi] }; break outer; }
+    }
+  }
+
+  var EXAMPLES = [
+    '#/',
+    '#/pitch/safeen',
+    '#/pitch/wembley',
+    '#/book/safeen/' + tomorrow + '/19',
+    '#/book/' + taken.pitch + '/' + tomorrow + '/' + taken.hour,
+    '#/book/safeen/2026-02-30/19',
+    '#/book/safeen/' + tomorrow + '/9',
+    '#/book/safeen/' + tomorrow + '/1e1',
+    '#/lineup/TP-291026-074',
+    '#/lineup/<img src=x>',
+    '#/pitches?q=ankawa&sort=cheap&has=Lights,Sauna',
+    '#/stadium'
+  ];
+
+  var ROUTES = [
+    { pattern: [], page: 'Home' },
+    { pattern: ['pitches'], page: 'Pitches' },
+    { pattern: ['pitch', ':pitchId'], page: 'PitchDetail' },
+    { pattern: ['book', ':pitchId', ':date', ':hour'], page: 'Review' },
+    { pattern: ['booking', ':slug'], page: 'Confirmation' },
+    { pattern: ['lineup', ':slug'], page: 'Lineup' },
+    { pattern: ['invite', ':slug'], page: 'Invite' },
+    { pattern: ['match', ':slug'], page: 'Spectator' },
+    { pattern: ['matches'], page: 'Matches' },
+    { pattern: ['map'], page: 'MapPage' },
+    { pattern: ['players'], page: 'Players' },
+    { pattern: ['account'], page: 'Account' }
+  ];
+
+  function match(segments) {
+    for (var r = 0; r < ROUTES.length; r++) {
+      var p = ROUTES[r].pattern;
+      if (p.length !== segments.length) continue;
+      var params = {}, ok = true;
+      for (var i = 0; i < p.length; i++) {
+        if (p[i].charAt(0) === ':') params[p[i].slice(1)] = segments[i];
+        else if (p[i] !== segments[i]) { ok = false; break; }
+      }
+      if (ok) return { route: ROUTES[r], params: params };
+    }
+    return null;
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function run(raw) {
+    var out = [];
+    var text = (raw || '').trim();
+    if (text.indexOf('#') >= 0) text = text.slice(text.indexOf('#') + 1);
+    if (text.charAt(0) !== '/') text = '/' + text;
+    var q = text.indexOf('?');
+    var path = q >= 0 ? text.slice(0, q) : text;
+    var query = q >= 0 ? text.slice(q + 1) : '';
+    var segments = path.split('/').filter(Boolean).map(function (s) { try { return decodeURIComponent(s); } catch (e) { return s; } });
+    var m = match(segments);
+    var checks = [];
+    var result;
+    if (!m) {
+      result = '<span class="pill no">NotFound</span> via the <code>*</code> route';
+      checks.push(['no', 'No route pattern has this shape, so the splat route <code>*</code> catches it.']);
+    } else {
+      var page = m.route.page, P = m.params;
+      checks.push(['ok', 'Matches <code>' + esc(m.route.pattern.join('/') || '(index)') + '</code>']);
+      result = '<span class="pill ok">' + page + '</span>';
+      if (page === 'PitchDetail' || page === 'Review') {
+        var known = PITCH_IDS.indexOf(P.pitchId) >= 0;
+        checks.push([known ? 'ok' : 'no', '<code>getPitch(' + esc(JSON.stringify(P.pitchId)) + ')</code> ' + (known ? 'finds a pitch' : 'returns undefined')]);
+        if (!known) result = '<span class="pill no">NotFound</span> returned by ' + page;
+      }
+      if (page === 'Review' && result.indexOf('no') < 0) {
+        var d = parseDateKey(P.date);
+        checks.push([d ? 'ok' : 'no', '<code>parseDateKey(' + esc(JSON.stringify(P.date)) + ')</code> ' + (d ? 'is a real calendar day' : 'rejects it')]);
+        var h = parseHour(P.hour);
+        checks.push([h !== null ? 'ok' : 'no', '<code>parseHour(' + esc(JSON.stringify(P.hour)) + ')</code> ' + (h !== null ? 'is an opening hour' : 'rejects it: must be a whole number from 14 to 21')]);
+        if (!d || h === null) {
+          result = '<span class="pill no">NotFound</span> returned by Review';
+        } else {
+          var bookable = upcomingKeys(now).indexOf(P.date) >= 0;
+          checks.push([bookable ? 'ok' : 'no', 'Date is ' + (bookable ? '' : 'not ') + 'inside the five-day booking window']);
+          var st = slotState(P.pitchId, P.date, h, now);
+          checks.push([st === 'available' ? 'ok' : 'no', '<code>slotState()</code> says <code>' + st + '</code>']);
+          if (!bookable || st !== 'available') result = '<span class="pill wait">Review</span> shows "Slot not available" with a link back';
+          else result = '<span class="pill ok">Review</span> shows the payment screen';
+        }
+      }
+      if (P.slug !== undefined) {
+        var good = SLUG.test(P.slug);
+        checks.push([good ? 'ok' : 'no', 'Slug ' + esc(JSON.stringify(P.slug)) + (good ? ' matches ' : ' fails ') + '<code>/^TP-\\d{6}-\\d{3}$/</code>']);
+        if (good) {
+          checks.push(['info', 'The page then looks the booking up in the store. On a device that never made this booking, that also fails.']);
+          result = '<span class="pill wait">' + page + '</span> if this device has the booking, otherwise <span class="pill no">NotFound</span>';
+        } else {
+          result = '<span class="pill no">NotFound</span>: <code>useBooking</code> never searches the store';
+        }
+      }
+      if (page === 'Pitches') {
+        var sp = new URLSearchParams(query);
+        var qv = (sp.get('q') || '').slice(0, 60);
+        var sort = ['distance', 'price', 'rating'].indexOf(sp.get('sort')) >= 0 ? sp.get('sort') : 'distance';
+        var fmt = ['all', '5-a-side', '7-a-side'].indexOf(sp.get('format')) >= 0 ? sp.get('format') : 'all';
+        var has = (sp.get('has') || '').split(',').filter(function (a) { return ['Lights', 'Showers', 'Parking'].indexOf(a) >= 0; });
+        checks.push(['info', 'q = ' + esc(JSON.stringify(qv)) + ' (capped at 60 characters, shown only as text)']);
+        checks.push([sp.get('sort') && sort !== sp.get('sort') ? 'no' : 'ok', 'sort = <code>' + sort + '</code>' + (sp.get('sort') && sort !== sp.get('sort') ? ', "' + esc(sp.get('sort')) + '" is not allowed, so pick() falls back' : '')]);
+        checks.push(['ok', 'format = <code>' + fmt + '</code>']);
+        var dropped = (sp.get('has') || '').split(',').filter(function (a) { return a && has.indexOf(a) < 0; });
+        checks.push([dropped.length ? 'no' : 'ok', 'has = [' + has.join(', ') + ']' + (dropped.length ? ', dropped: ' + esc(dropped.join(', ')) : '')]);
+      }
+    }
+    var mk = { ok: '✓', no: '✗', info: '•' };
+    out.push('<div class="matcher-row"><span>Segments</span><span><code>' + esc(JSON.stringify(segments)) + '</code></span></div>');
+    out.push('<div class="matcher-row"><span>Checks</span><ul class="checks">' + checks.map(function (c) { return '<li><span class="mk ' + c[0] + '">' + mk[c[0]] + '</span><span>' + c[1] + '</span></li>'; }).join('') + '</ul></div>');
+    out.push('<div class="matcher-row"><span>User sees</span><span>' + result + '</span></div>');
+    document.getElementById('matcher-out').innerHTML = out.join('');
+  }
+
+  var input = document.getElementById('url-in');
+  input.value = '#/book/safeen/' + tomorrow + '/19';
+  var ex = document.getElementById('examples');
+  EXAMPLES.forEach(function (e) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = e;
+    b.addEventListener('click', function () { input.value = e; run(e); });
+    ex.appendChild(b);
+  });
+  document.getElementById('url-go').addEventListener('click', function () { run(input.value); });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') run(input.value); });
+  run(input.value);
+})();
+</script>
+</body>
+</html>

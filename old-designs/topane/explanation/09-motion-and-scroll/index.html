@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. Motion and scroll · Topane architecture</title>
+<meta name="description" content="Why Topane uses three animation libraries, how Motion animates React state, how GSAP and SplitText run the headline, how ScrollTrigger connects scrolling to the 3D camera, how Lenis smooths the wheel, and how reduced motion is wired through all of it.">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .sim { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 22px; align-items: start; }
+  .sim-viewport { position: relative; height: 300px; overflow-y: scroll; border: 1.6px solid var(--sky); border-radius: 14px; background: #0a1527; scrollbar-width: thin; }
+  .sim-hero { height: 270px; padding: 18px; background: linear-gradient(180deg, #123423, #0f2b22); border-bottom: 1px dashed var(--board-edge); }
+  .sim-room { height: 190px; padding: 18px; background: linear-gradient(180deg, #0f2b22, #0d241c); }
+  .sim-sheet { height: 520px; padding: 18px; background: var(--night); border-top: 2px solid var(--line); border-radius: 18px 18px 0 0; }
+  .sim-viewport p { margin: 0; font-size: 13px; color: var(--chalk-2); }
+  .sim-viewport .big { font-stretch: 66%; font-weight: 800; text-transform: uppercase; font-size: 30px; line-height: .9; color: var(--chalk); margin-bottom: 8px; }
+  .meter { display: grid; gap: 14px; font-size: 14px; }
+  .bar { height: 12px; border-radius: 999px; background: var(--panel-2); overflow: hidden; border: 1px solid var(--line); }
+  .bar > span { display: block; height: 100%; width: 0; background: var(--bib); }
+  .kv { display: flex; justify-content: space-between; gap: 10px; color: var(--chalk-2); }
+  .kv b { font-family: var(--mono); font-weight: 500; color: var(--chalk); }
+  @media (max-width: 760px) { .sim { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-start" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-bib" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b35"/></marker>
+    <marker id="ar-turf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34c77b"/></marker>
+    <marker id="ar-sky" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6fa8ff"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="../index.html">Topane<span>.</span></a>
+    <span class="where">Lecture 9 of 11: Motion and scroll</span>
+    <nav aria-label="Lecture">
+      <a href="../08-styling-and-the-design-system/index.html">Previous</a>
+      <a href="../index.html">Contents</a>
+      <a href="../10-the-3d-scene/index.html">Next</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <div class="lecture-head">
+    <div class="shirt" aria-hidden="true">09</div>
+    <h1>Motion and scroll</h1>
+    <p class="lede">Motion in an interface is not decoration; done well, it shows the user what just changed and where things went. Topane uses three animation libraries, and today we see why each one earns its place, how scrolling the home page drives a 3D camera without React noticing, and how a single "reduce motion" preference reaches every moving part of the app.</p>
+  </div>
+
+  <ol class="strip" aria-label="All lectures">
+    <li><a href="../01-the-big-picture/index.html" title="The big picture">1</a></li>
+    <li><a href="../02-build-and-tooling/index.html" title="Build and tooling">2</a></li>
+    <li><a href="../03-react-and-components/index.html" title="React and components">3</a></li>
+    <li><a href="../04-routing-and-the-app-shell/index.html" title="Routing and the app shell">4</a></li>
+    <li><a href="../05-state-and-persistence/index.html" title="State and persistence">5</a></li>
+    <li><a href="../06-the-domain-data-and-time/index.html" title="The domain: data and time">6</a></li>
+    <li><a href="../07-the-two-task-flows/index.html" title="The two task flows">7</a></li>
+    <li><a href="../08-styling-and-the-design-system/index.html" title="Styling and the design system">8</a></li>
+    <li><a href="../09-motion-and-scroll/index.html" aria-current="page" title="Motion and scroll">9</a></li>
+    <li><a href="../10-the-3d-scene/index.html" title="The 3D scene">10</a></li>
+    <li><a href="../11-quality-security-access-tests/index.html" title="Quality: security, access, tests">11</a></li>
+  </ol>
+
+  <!-- ============================================================ 9.1 -->
+  <h2><span class="sec">9.1</span>Three libraries, three different jobs</h2>
+
+  <p>A reasonable first reaction to the dependency list is "why three animation libraries?" The answer is that "animation" covers three quite different problems, and each library is built around one of them:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 300" role="img" aria-labelledby="f91t">
+      <title id="f91t">Three libraries. Motion animates React state changes: entering, leaving and moving elements. GSAP runs time-based and scroll-based sequences: the headline reveal and ScrollTrigger. Lenis smooths wheel input into inertial scrolling. GSAP's ticker is the one clock that drives Lenis and ScrollTrigger together.</title>
+      <rect x="20" y="20" width="290" height="200" rx="14" class="box lib"/>
+      <text x="40" y="52" class="c">Motion</text>
+      <text x="40" y="76" class="s">question it answers:</text>
+      <text x="40" y="96">"state changed, show it"</text>
+      <text x="40" y="128" class="s">page fades, sliding tab marker,</text>
+      <text x="40" y="146" class="s">selected slot, expanding payment</text>
+      <text x="40" y="164" class="s">options, players springing in,</text>
+      <text x="40" y="182" class="s">the drawn checkmark</text>
+      <text x="40" y="206" class="m t-amber">motion/react</text>
+
+      <rect x="335" y="20" width="290" height="200" rx="14" class="box lib"/>
+      <text x="355" y="52" class="c">GSAP</text>
+      <text x="355" y="76" class="s">question it answers:</text>
+      <text x="355" y="96">"run this sequence, or tie it to scroll"</text>
+      <text x="355" y="128" class="s">the headline's word-by-word reveal</text>
+      <text x="355" y="146" class="s">(SplitText), the staggered intro,</text>
+      <text x="355" y="164" class="s">scroll progress for the 3D camera</text>
+      <text x="355" y="182" class="s">(ScrollTrigger)</text>
+      <text x="355" y="206" class="m t-amber">gsap · @gsap/react</text>
+
+      <rect x="650" y="20" width="290" height="200" rx="14" class="box lib"/>
+      <text x="670" y="52" class="c">Lenis</text>
+      <text x="670" y="76" class="s">question it answers:</text>
+      <text x="670" y="96">"make the wheel feel smooth"</text>
+      <text x="670" y="128" class="s">turns notchy mouse-wheel steps</text>
+      <text x="670" y="146" class="s">into eased, inertial scrolling,</text>
+      <text x="670" y="164" class="s">desktop only</text>
+      <text x="670" y="206" class="m t-amber">lenis</text>
+
+      <rect x="335" y="244" width="605" height="44" rx="10" class="box focus"/>
+      <text x="355" y="272"><tspan class="m t-bib">gsap.ticker</tspan>  one clock: drives Lenis each frame, and Lenis's scroll events update ScrollTrigger</text>
+      <path d="M480 220 V242" class="wire focus"/>
+      <path d="M795 220 V242" class="wire focus"/>
+    </svg>
+    </div>
+    <figcaption><b>Figure 9.1.</b> Three libraries, three questions. Motion speaks React: you describe states and it animates between them. GSAP speaks timelines and scroll positions. Lenis speaks input. Two of them share one clock so scrolling and scroll-driven effects never drift apart.</figcaption>
+  </figure>
+
+  <p>Could one library do everything? GSAP can animate React elements, and Motion has scroll features. But each would be working against its grain: Motion's strength is that animation <em>follows state</em> declaratively, and GSAP's is precise control over sequences and scroll. Using each for what it is best at keeps the code short and obvious.</p>
+
+  <!-- ============================================================ 9.2 -->
+  <h2><span class="sec">9.2</span>Motion: animation as a function of state</h2>
+
+  <p>Motion fits the model from Lecture 3. You do not say "animate this now"; you describe what the element should look like, and when that description changes, Motion animates between the old and new values.</p>
+
+<figure class="code"><figcaption><span class="path">src/components/AppShell.tsx</span><span>lines 40–48</span></figcaption><pre>&lt;motion.div
+  <mark>initial</mark>={{ opacity: 0, y: -8 }}     <i>// where it starts when it appears</i>
+  <mark>animate</mark>={{ opacity: 1, y: 0 }}      <i>// where it should be</i>
+  <mark>exit</mark>={{ opacity: 0 }}               <i>// where it goes when removed</i>
+  transition={{ duration: 0.2, ease: 'easeOut' }}
+  className="rounded-full border border-turf/40 bg-panel px-4 py-2 …"
+&gt;
+  {toast.text}
+&lt;/motion.div&gt;</pre></figure>
+
+  <h3>Exits need help</h3>
+  <p>Enter animations are easy: the element mounts and animates in. Exits are harder, because React removes an element from the DOM the instant it leaves the tree, leaving no time to animate. <code>&lt;AnimatePresence&gt;</code> solves this: it notices when a keyed child disappears, keeps it rendered until its <code>exit</code> animation finishes, and only then lets React remove it. You saw the most important use in Lecture 4, the page transition keyed on the path.</p>
+
+  <h3>Shared layout animation with <code>layoutId</code></h3>
+  <p>The orange marker that slides between tabs is not one element moving. Each time the active tab changes, the old tab stops rendering its marker and the new tab renders a new one. Because both carry the same <code>layoutId</code>, Motion measures where the old one was and animates the new one from there:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 220" role="img" aria-labelledby="f92t">
+      <title id="f92t">Before: the tab marker is rendered inside Home. After: it is rendered inside Matches. Both have layoutId tab-marker, so Motion animates from the old position to the new one with a spring.</title>
+      <text x="20" y="34" class="s">before: active = Home</text>
+      <rect x="20" y="44" width="420" height="64" rx="12" class="box"/>
+      <rect x="44" y="44" width="40" height="5" rx="2" class="box solid-bib"/>
+      <text x="64" y="88" text-anchor="middle">Home</text><text x="148" y="88" text-anchor="middle" class="t-mute">Matches</text><text x="232" y="88" text-anchor="middle" class="t-mute">Map</text><text x="316" y="88" text-anchor="middle" class="t-mute">Players</text><text x="400" y="88" text-anchor="middle" class="t-mute">Account</text>
+
+      <text x="520" y="34" class="s">after: active = Matches</text>
+      <rect x="520" y="44" width="420" height="64" rx="12" class="box"/>
+      <rect x="548" y="44" width="40" height="5" rx="2" class="box ghost"/>
+      <rect x="628" y="44" width="40" height="5" rx="2" class="box solid-bib"/>
+      <text x="564" y="88" text-anchor="middle" class="t-mute">Home</text><text x="648" y="88" text-anchor="middle">Matches</text><text x="732" y="88" text-anchor="middle" class="t-mute">Map</text><text x="816" y="88" text-anchor="middle" class="t-mute">Players</text><text x="900" y="88" text-anchor="middle" class="t-mute">Account</text>
+      <path d="M572 30 C590 8 620 8 640 32" class="wire focus"/>
+
+      <text x="480" y="160" text-anchor="middle" class="m">&lt;motion.span layoutId="tab-marker" transition={{ type: 'spring', stiffness: 500, damping: 38 }} /&gt;</text>
+      <text x="480" y="190" text-anchor="middle" class="s">two different elements, one identity: Motion animates the new one from where the old one was</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 9.2.</b> A shared layout animation. The same technique moves the orange fill between hour slots on the pitch screen (<code>layoutId="slot-selected"</code>) and the white pill between Upcoming and Past on Matches (<code>layoutId="matches-tab"</code>).</figcaption>
+  </figure>
+
+  <h3>Springs instead of durations</h3>
+  <p>Most of Topane's UI motion uses <dfn>springs</dfn> (<code>stiffness</code>, <code>damping</code>) rather than fixed durations. A spring is simulated physics: it has no set length, and if it is interrupted mid-flight, say you tap two tabs quickly, it redirects smoothly from its current position and velocity instead of jumping. That is why rapid tapping still looks calm.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Where</th><th>What moves</th><th>Technique</th></tr></thead>
+      <tbody>
+        <tr><td>AppShell</td><td>Page fade, toasts, tab marker</td><td><code>AnimatePresence</code> keyed on the path; <code>layoutId</code></td></tr>
+        <tr><td>PitchDetail</td><td>Orange fill on the selected hour</td><td><code>layoutId="slot-selected"</code></td></tr>
+        <tr><td>Review</td><td>Payment options opening</td><td>Animate <code>height</code> from 0 to <code>'auto'</code></td></tr>
+        <tr><td>Lineup</td><td>Status chip changing from Invited to Confirmed</td><td><code>AnimatePresence mode="wait"</code> keyed on status</td></tr>
+        <tr><td>FormationPitch</td><td>Players springing onto the pitch</td><td>Spring with a delay of 0.04 s × index: a stagger</td></tr>
+        <tr><td>Confirmation</td><td>The checkmark drawing itself</td><td>Animate SVG <code>pathLength</code> from 0 to 1</td></tr>
+        <tr><td>Map, Account</td><td>Pin growing; selected card and confirm dialog swapping</td><td>Spring scale; <code>AnimatePresence</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="note">
+    <span class="who">Motion that answers an action</span>
+    Look down the "what moves" column: nearly everything moves <em>because the user did something</em>. That is the guideline the app follows. The one exception, the headline intro on the home page, is a single orchestrated moment rather than effects scattered over every section.
+  </aside>
+
+  <!-- ============================================================ 9.3 -->
+  <h2><span class="sec">9.3</span>GSAP: the headline and the plugins</h2>
+
+  <p>GSAP is imperative: you call functions that start tweens on DOM elements. Inside React, the danger is cleanup. A tween or scroll trigger created in an effect must be killed when the component unmounts, or it keeps running against elements that no longer exist. <code>useGSAP</code> from <code>@gsap/react</code> handles that: everything created inside it is recorded and reverted automatically.</p>
+
+<figure class="code"><figcaption><span class="path">src/pages/Home.tsx</span><span>lines 129–161, abridged</span></figcaption><pre><mark>useGSAP</mark>(
+  () =&gt; {
+    ScrollTrigger.create({ … });                  <i>// section 9.4</i>
+    ScrollTrigger.create({ … });
+
+    if (reduced) return;                          <i>// no intro animation under reduced motion</i>
+    <mark>SplitText.create</mark>('.hero-title', {
+      type: 'lines,words',
+      mask: 'lines',                              <i>// each line clips its words</i>
+      autoSplit: true,                            <i>// re-split when the layout or font changes</i>
+      onSplit: (self) =&gt;
+        gsap.from(self.words, { yPercent: 115, duration: 0.85, ease: 'power3.out', stagger: 0.06, delay: 0.1 }),
+    });
+    gsap.from('.hero-rise', { y: 14, autoAlpha: 0, duration: 0.6, ease: 'power2.out', stagger: 0.08, delay: 0.45 });
+  },
+  { <mark>scope: root</mark>, dependencies: [reduced], <mark>revertOnUpdate: true</mark> },
+);</pre></figure>
+
+  <ul>
+    <li><strong><code>scope: root</code></strong> limits selector strings such as <code>'.hero-rise'</code> to elements inside this component, so another page that happened to use the class could never be animated by accident.</li>
+    <li><strong><code>revertOnUpdate: true</code></strong> means that when <code>reduced</code> changes, everything is reverted and the function runs again under the new preference.</li>
+    <li><strong>SplitText</strong> wraps each line of the headline in a clipping box and each word in its own element. Every word starts 115% below its line, hidden by the clip, and rises into place one after another. <code>autoSplit</code> redoes the split if the line breaks change, for example when the web font finishes loading or the window is resized.</li>
+  </ul>
+
+  <p>One more file supports all this. GSAP plugins must be registered before use, and an unregistered plugin fails <em>silently</em>. So registration happens exactly once, in a module everyone imports from:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/gsap.ts</span><span>whole file</span></figcaption><pre>import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { SplitText } from 'gsap/SplitText';
+import { useGSAP } from '@gsap/react';
+
+<i>// Registered once here so no component can forget (an unregistered plugin fails silently).</i>
+<mark>gsap.registerPlugin(ScrollTrigger, SplitText, useGSAP);</mark>
+
+export { gsap, ScrollTrigger, SplitText, useGSAP };</pre></figure>
+
+  <p>This is a small but real architectural pattern: <strong>wrap a library's set-up in your own module</strong>, and have the rest of the code import from you, not from the library. The rule "plugins must be registered" is then enforced by construction.</p>
+
+  <!-- ============================================================ 9.4 -->
+  <h2><span class="sec">9.4</span>ScrollTrigger: from scroll position to camera</h2>
+
+  <p>The home page's signature moment is the camera dropping from a high aerial view to pitch level as you scroll, and the ball being struck into the far goal. Here is how a scroll position becomes a camera position. Two triggers are created:</p>
+
+<figure class="code"><figcaption><span class="path">src/pages/Home.tsx</span><span>lines 131–148</span></figcaption><pre><i>// Scroll position drives the camera; the scene reads this ref every frame.</i>
+ScrollTrigger.create({
+  trigger: root.current,
+  start: <mark>'top top'</mark>,                 <i>// progress 0: the page top is at the viewport top</i>
+  endTrigger: sheet.current,
+  end: <mark>'top 20%'</mark>,                   <i>// progress 1: the sheet's top is 20% down the viewport</i>
+  invalidateOnRefresh: true,
+  onUpdate: (self) =&gt; { <mark>progress.current = self.progress;</mark> },
+});
+<i>// Once the content sheet covers the scene, stop rendering it.</i>
+ScrollTrigger.create({
+  trigger: sheet.current,
+  start: 'top top',                 <i>// active once the sheet reaches the top</i>
+  end: 'max',
+  onToggle: (self) =&gt; <mark>setCovered(self.isActive)</mark>,
+});</pre></figure>
+
+  <p>The first trigger maps a stretch of scrolling onto a number from 0 to 1 and writes it into a ref: no state, no re-render (Lecture 3). The second flips one piece of real state, <code>covered</code>, at a single moment, because that change <em>should</em> re-render: it switches the 3D canvas's render loop off. Scroll the model below to see both:</p>
+
+  <figure class="board wide">
+    <div class="sim">
+      <div class="sim-viewport" id="sim" tabindex="0" aria-label="A scrollable model of the home page">
+        <div class="sim-hero"><p class="big">Find your next pitch</p><p>Hero section. The 3D pitch is fixed behind everything.</p></div>
+        <div class="sim-room"><p class="big">Book it. Fill it. Play.</p><p>Scroll room: space for the camera move.</p></div>
+        <div class="sim-sheet" id="sim-sheet"><p class="big">Pitches near you</p><p>The content sheet. When its top reaches the top of the viewport, it fully covers the scene.</p></div>
+      </div>
+      <div class="meter">
+        <div class="kv"><span>progress.current</span><b id="m-p">0.00</b></div>
+        <div class="bar"><span id="m-bar"></span></div>
+        <div class="kv"><span>camera</span><b id="m-cam">aerial</b></div>
+        <div class="kv"><span>covered (state)</span><b id="m-cov">false</b></div>
+        <div class="kv"><span>frameloop</span><b id="m-loop">'always'</b></div>
+        <div class="kv"><span>React re-renders so far</span><b id="m-r">0</b></div>
+      </div>
+    </div>
+    <figcaption><b>Figure 9.3.</b> A scale model of the home page. The progress bar moves continuously with no re-renders, because it is a ref. The re-render counter only ticks when <code>covered</code> flips, which is the one change React needs to know about. In the app, progress is also eased per frame before it reaches the camera (Lecture 10).</figcaption>
+  </figure>
+
+  <aside class="note">
+    <span class="who">Refreshing the measurements</span>
+    ScrollTrigger measures element positions once and caches them. When the scene and font finish loading, the layout can shift, so <code>Home</code> calls <code>ScrollTrigger.refresh()</code> after the first 3D frame. <code>invalidateOnRefresh</code> makes the first trigger recompute its end point at that moment.
+  </aside>
+
+  <!-- ============================================================ 9.5 -->
+  <h2><span class="sec">9.5</span>Lenis: smoothing the wheel, on one clock</h2>
+
+  <p>A mouse wheel scrolls in coarse steps. Lenis intercepts the wheel and animates the scroll position smoothly, with a little inertia, which makes a scroll-driven camera feel like a camera rather than a slideshow. It is set up in <code>AppShell</code>:</p>
+
+<figure class="code"><figcaption><span class="path">src/components/AppShell.tsx</span><span>lines 78–95</span></figcaption><pre><i>/** Inertial wheel scrolling on desktop only. Touch devices keep native scrolling. */</i>
+function useSmoothScroll(enabled: boolean): void {
+  useEffect(() =&gt; {
+    if (!enabled || !window.matchMedia(<mark>'(hover: hover) and (pointer: fine)'</mark>).matches) return;
+    const instance = new Lenis({ <mark>autoRaf: false</mark> });       <i>// do not run your own loop</i>
+    lenis = instance;
+    instance.on('scroll', <mark>ScrollTrigger.update</mark>);       <i>// every smoothed scroll updates triggers</i>
+    const tick = (time: number) =&gt; instance.raf(time * 1000);
+    <mark>gsap.ticker.add(tick)</mark>;                              <i>// GSAP's clock drives Lenis</i>
+    gsap.ticker.lagSmoothing(0);
+    return () =&gt; {
+      gsap.ticker.remove(tick);
+      gsap.ticker.lagSmoothing(500, 33);                 <i>// restore the default</i>
+      instance.destroy();
+      lenis = null;
+    };
+  }, [enabled]);
+}</pre></figure>
+
+  <p>The interesting part is the clock. If Lenis ran its own <code>requestAnimationFrame</code> loop and GSAP ran another, the smoothed scroll position and the scroll triggers could be computed in different frames and drift by one frame, which shows up as jitter. So Lenis is told not to run its own loop, and GSAP's ticker calls it instead. GSAP's <dfn>lag smoothing</dfn>, which normally fudges time after a slow frame, is switched off while Lenis is running so the scroll never jumps, and restored on cleanup.</p>
+
+  <p>The media query matters too. On phones and tablets, native touch scrolling already has momentum that users know intimately; replacing it would feel wrong. So Lenis only runs with a precise pointer that can hover, which in practice means a mouse or trackpad.</p>
+
+  <!-- ============================================================ 9.6 -->
+  <h2><span class="sec">9.6</span>Reduced motion, wired through everything</h2>
+
+  <p>Some people get dizzy or nauseous from large motion on screen, and operating systems offer a "reduce motion" setting for them. Topane treats it as an architectural concern, not a CSS afterthought. One hook combines the two sources of the preference (Lecture 3), and its result fans out to every moving part:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 400" role="img" aria-labelledby="f94t">
+      <title id="f94t">Two sources, the operating system's prefers-reduced-motion and the Account switch in the store, feed useReducedMotionPref. Its result stops Motion's movement and layout animations through MotionConfig, sets html data-motion for CSS, disables Lenis, skips the GSAP intro, hides the pause button, holds the 3D camera still, stops the grass swaying and switches the render loop to on demand.</title>
+      <rect x="20" y="70" width="230" height="64" rx="12" class="box plat"/>
+      <text x="38" y="98" class="h">Operating system</text>
+      <text x="38" y="120" class="m">prefers-reduced-motion</text>
+      <rect x="20" y="196" width="230" height="64" rx="12" class="box data"/>
+      <text x="38" y="224" class="h">Account switch</text>
+      <text x="38" y="246" class="m">store.motion = 'reduced'</text>
+
+      <rect x="320" y="128" width="220" height="74" rx="14" class="box focus"/>
+      <text x="338" y="158" class="m t-bib">useReducedMotionPref()</text>
+      <text x="338" y="182" class="s">system || setting</text>
+      <path d="M250 102 C290 102 290 150 318 156" class="wire"/>
+      <path d="M250 228 C290 228 290 180 318 176" class="wire"/>
+
+      <g>
+        <rect x="620" y="14" width="320" height="38" rx="9" class="box lib"/><text x="636" y="38" class="s"><tspan class="t-amber">Motion</tspan>  no movement or layout animation; fades stay</text>
+        <rect x="620" y="60" width="320" height="38" rx="9" class="box"/><text x="636" y="84" class="s"><tspan style="fill:var(--chalk)">CSS</tspan>  html[data-motion='reduced']: no pulse</text>
+        <rect x="620" y="106" width="320" height="38" rx="9" class="box lib"/><text x="636" y="130" class="s"><tspan class="t-amber">Lenis</tspan>  not created: native scrolling</text>
+        <rect x="620" y="152" width="320" height="38" rx="9" class="box lib"/><text x="636" y="176" class="s"><tspan class="t-amber">GSAP</tspan>  headline intro skipped</text>
+        <rect x="620" y="198" width="320" height="38" rx="9" class="box"/><text x="636" y="222" class="s"><tspan style="fill:var(--chalk)">Home</tspan>  "Pause camera" button hidden</text>
+        <rect x="620" y="244" width="320" height="38" rx="9" class="box"/><text x="636" y="268" class="s"><tspan style="fill:var(--chalk)">3D camera</tspan>  holds the opening shot, no drift</text>
+        <rect x="620" y="290" width="320" height="38" rx="9" class="box"/><text x="636" y="314" class="s"><tspan style="fill:var(--chalk)">3D grass</tspan>  stops swaying</text>
+        <rect x="620" y="336" width="320" height="38" rx="9" class="box"/><text x="636" y="360" class="s"><tspan style="fill:var(--chalk)">3D render loop</tspan>  frameloop="demand"</text>
+      </g>
+      <path d="M540 165 C580 165 580 33 618 33" class="wire focus"/>
+      <path d="M540 165 C580 165 580 79 618 79" class="wire focus"/>
+      <path d="M540 165 C580 165 580 125 618 125" class="wire focus"/>
+      <path d="M540 165 H618" class="wire focus"/>
+      <path d="M540 165 C580 165 580 217 618 217" class="wire focus"/>
+      <path d="M540 165 C580 165 580 263 618 263" class="wire focus"/>
+      <path d="M540 165 C580 165 580 309 618 309" class="wire focus"/>
+      <path d="M540 165 C580 165 580 355 618 355" class="wire focus"/>
+    </svg>
+    </div>
+    <figcaption><b>Figure 9.4.</b> One preference, eight effects. Because the decision is made in one hook and passed down, adding a new animated feature only requires checking one boolean, and nothing can be forgotten silently.</figcaption>
+  </figure>
+
+  <p>Two further details are worth knowing. First, the preference is <em>live</em>: change the OS setting while the app is open and everything adapts without a reload, thanks to <code>useSyncExternalStore</code>. Second, even with full motion, the home camera's idle drift can be stopped with the "Pause camera" button. Accessibility guidelines ask that anything that moves on its own for more than five seconds can be paused, and the drift does.</p>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>Treat cross-cutting preferences as data that flows through the architecture, from one source of truth to many consumers. A CSS media query alone could never stop a WebGL camera or switch a render loop off.</p>
+  </div>
+
+  <div class="try">
+    <span class="label">Try it yourself</span>
+    <p>Open the app, go to Account and switch on "Reduce motion". Return to Home: the headline appears without its reveal, the pause button is gone, and scrolling no longer moves the camera. Now switch tabs: the orange tab marker jumps instead of sliding, but pages still cross-fade. That is <code>MotionConfig reducedMotion="always"</code> at work: Motion drops animations that move or resize things, and keeps gentle opacity fades, which do not trigger motion sickness. Then search <code>src/</code> for <code>reduced</code> and match each hit to a box in Figure 9.4.</p>
+  </div>
+
+  <!-- ============================================================ recall -->
+  <section class="recall" aria-labelledby="recall-h">
+    <h2 id="recall-h"><span class="sec">Before the next lecture</span>Check your understanding</h2>
+
+    <details><summary>Match each library to its job: Motion, GSAP, Lenis.</summary>
+      <div><p>Motion animates React state changes (enter, exit, layout). GSAP runs sequences and scroll-linked effects (the SplitText headline, ScrollTrigger). Lenis smooths mouse-wheel input into inertial scrolling.</p></div></details>
+
+    <details><summary>Why is <code>AnimatePresence</code> needed for exit animations?</summary>
+      <div><p>React removes an element from the DOM as soon as it leaves the tree. <code>AnimatePresence</code> detects that a keyed child has gone, keeps it rendered while its <code>exit</code> animation plays, and removes it afterwards.</p></div></details>
+
+    <details><summary>How does the tab marker appear to slide between tabs when each tab renders its own marker?</summary>
+      <div><p>Both markers share <code>layoutId="tab-marker"</code>. When the new one mounts, Motion measures where the old one was and animates the new one from that position.</p></div></details>
+
+    <details><summary>The home page has two scroll triggers. What does each one write, and why is one a ref and the other state?</summary>
+      <div><p>The first writes continuous progress (0 to 1) into <code>progress.current</code>, a ref read by the 3D loop; making it state would re-render on every scroll event. The second sets <code>covered</code> state when the content sheet reaches the top; that must re-render, because it switches the canvas's render loop off.</p></div></details>
+
+    <details><summary>Why does Lenis run on GSAP's ticker instead of its own animation loop?</summary>
+      <div><p>So the smoothed scroll position and the scroll triggers are computed in the same frame. Two separate loops could drift by a frame and cause visible jitter. Lag smoothing is turned off while Lenis runs so scrolling never jumps.</p></div></details>
+
+    <details><summary>Why is <code>gsap.registerPlugin</code> called in <code>lib/gsap.ts</code> instead of in each component?</summary>
+      <div><p>An unregistered plugin fails silently. Registering once in a module that every component imports from makes forgetting impossible: you cannot get <code>ScrollTrigger</code> from <code>lib/gsap.ts</code> without the registration having run.</p></div></details>
+  </section>
+
+  <nav class="next-prev" aria-label="Lecture navigation">
+    <a href="../08-styling-and-the-design-system/index.html"><span class="dir">Previous lecture</span><span class="ttl">8. Styling and the design system</span></a>
+    <a class="next" href="../10-the-3d-scene/index.html"><span class="dir">Next lecture</span><span class="ttl">10. The 3D scene</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+
+<script>
+(function () {
+  var vp = document.getElementById('sim');
+  var sheet = document.getElementById('sim-sheet');
+  var renders = 0, covered = false;
+  function update() {
+    var h = vp.clientHeight;
+    var sheetTop = sheet.offsetTop;               // in the scroll content
+    var end = sheetTop - 0.2 * h;                 // 'top 20%' of the sheet
+    var p = Math.max(0, Math.min(1, vp.scrollTop / end));
+    var nowCovered = vp.scrollTop >= sheetTop;    // 'top top' of the sheet
+    if (nowCovered !== covered) { covered = nowCovered; renders += 1; }
+    document.getElementById('m-p').textContent = p.toFixed(2);
+    document.getElementById('m-bar').style.width = (p * 100) + '%';
+    document.getElementById('m-cam').textContent = p < 0.05 ? 'aerial' : p < 0.6 ? 'dropping' : p < 0.99 ? 'near pitch level' : 'pitch level';
+    document.getElementById('m-cov').textContent = String(covered);
+    document.getElementById('m-loop').textContent = covered ? "'never'" : "'always'";
+    document.getElementById('m-r').textContent = String(renders);
+  }
+  vp.addEventListener('scroll', update, { passive: true });
+  update();
+})();
+</script>
+</body>
+</html>

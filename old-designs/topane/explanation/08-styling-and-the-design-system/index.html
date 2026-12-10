@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Styling and the design system · Topane architecture</title>
+<meta name="description" content="How Topane is styled: utility-first CSS with Tailwind 4, design tokens in @theme, the floodlit-night concept and colour semantics, one variable font, cascade layers, responsive rules and SVG illustration.">
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .sw { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--night); }
+  .sw .chip { height: 70px; }
+  .sw .meta { padding: 10px 12px 12px; font-size: 13.5px; line-height: 1.4; }
+  .sw .meta code { font-size: 12px; }
+  .sw .role { color: var(--mute); display: block; margin-top: 4px; }
+  .specimen { display: grid; gap: 22px; }
+  .specimen .row { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: baseline; border-top: 1px solid var(--board-edge); padding-top: 14px; }
+  .specimen .row > span:first-child { color: var(--mute); font-size: 13px; }
+  .spec-display { font-stretch: 66%; font-weight: 800; text-transform: uppercase; letter-spacing: .005em; line-height: .9; font-size: 64px; }
+  .spec-numeral { font-stretch: 72%; font-weight: 750; letter-spacing: .01em; font-size: 40px; font-variant-numeric: tabular-nums; }
+  .spec-eyebrow { font-weight: 600; font-size: 13px; letter-spacing: .01em; color: var(--mute); }
+  .spec-body { font-size: 15px; line-height: 1.45; }
+  #axis-demo { font-weight: 800; text-transform: uppercase; line-height: .9; font-size: clamp(44px, 8vw, 88px); letter-spacing: .005em; margin: 6px 0 4px; }
+  .axis-controls { display: grid; grid-template-columns: 120px 1fr 70px; gap: 10px 14px; align-items: center; font-size: 14px; color: var(--chalk-2); }
+  .axis-controls output { font-family: var(--mono); font-size: 13px; color: var(--chalk); }
+  @media (max-width: 640px) { .specimen .row { grid-template-columns: 1fr; gap: 4px; } .spec-display { font-size: 46px; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-start" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-bib" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b35"/></marker>
+    <marker id="ar-turf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34c77b"/></marker>
+    <marker id="ar-sky" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6fa8ff"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="../index.html">Topane<span>.</span></a>
+    <span class="where">Lecture 8 of 11: Styling and the design system</span>
+    <nav aria-label="Lecture">
+      <a href="../07-the-two-task-flows/index.html">Previous</a>
+      <a href="../index.html">Contents</a>
+      <a href="../09-motion-and-scroll/index.html">Next</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <div class="lecture-head">
+    <div class="shirt" aria-hidden="true">08</div>
+    <h1>Styling and the design system</h1>
+    <p class="lede">An HCI project lives or dies on how it looks and feels, so the styling layer deserves the same architectural care as the logic. Today: how utility-first CSS works, how a handful of design tokens drive every colour on screen, the visual concept behind Topane, one variable font doing two jobs, how styles are layered so they do not fight, and how the layout adapts from phone to desktop.</p>
+  </div>
+
+  <ol class="strip" aria-label="All lectures">
+    <li><a href="../01-the-big-picture/index.html" title="The big picture">1</a></li>
+    <li><a href="../02-build-and-tooling/index.html" title="Build and tooling">2</a></li>
+    <li><a href="../03-react-and-components/index.html" title="React and components">3</a></li>
+    <li><a href="../04-routing-and-the-app-shell/index.html" title="Routing and the app shell">4</a></li>
+    <li><a href="../05-state-and-persistence/index.html" title="State and persistence">5</a></li>
+    <li><a href="../06-the-domain-data-and-time/index.html" title="The domain: data and time">6</a></li>
+    <li><a href="../07-the-two-task-flows/index.html" title="The two task flows">7</a></li>
+    <li><a href="../08-styling-and-the-design-system/index.html" aria-current="page" title="Styling and the design system">8</a></li>
+    <li><a href="../09-motion-and-scroll/index.html" title="Motion and scroll">9</a></li>
+    <li><a href="../10-the-3d-scene/index.html" title="The 3D scene">10</a></li>
+    <li><a href="../11-quality-security-access-tests/index.html" title="Quality: security, access, tests">11</a></li>
+  </ol>
+
+  <!-- ============================================================ 8.1 -->
+  <h2><span class="sec">8.1</span>Utility-first CSS</h2>
+
+  <p>In a traditional stylesheet you invent a class name, <code>.pitch-card</code>, and write its rules in a separate CSS file. In <dfn>utility-first</dfn> CSS you mostly skip the naming: you compose small single-purpose classes directly in the markup. Here is the real pitch card:</p>
+
+<figure class="code"><figcaption><span class="path">src/components/PitchCard.tsx</span><span>line 9</span></figcaption><pre>&lt;article className="<mark>card</mark> group relative flex gap-3 p-3 transition-colors duration-150 hover:border-mute"&gt;</pre></figure>
+
+  <p>Read it left to right: use the shared <code>card</code> look, lay children out in a row (<code>flex</code>) with a small gap (<code>gap-3</code>), pad it (<code>p-3</code>), and on hover lighten the border (<code>hover:border-mute</code>). Every class maps to one or two CSS declarations.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Why teams choose it</th><th>What it costs</th></tr></thead>
+      <tbody>
+        <tr><td>Styles live next to the markup they affect, so you can change a component without hunting through stylesheets.</td><td>Long class strings. Topane contains them by wrapping repeated patterns in components (<code>Button</code>, <code>Chip</code>, <code>Page</code>) and helpers (<code>buttonClass</code>).</td></tr>
+        <tr><td>No naming, so no <code>.card-inner-wrapper-2</code>.</td><td>You must learn the vocabulary of class names.</td></tr>
+        <tr><td>Values come from a fixed scale and token set, so spacing and colour stay consistent.</td><td>One-off values need an escape hatch, such as <code>max-w-[560px]</code> or <code>text-[34px]</code>.</td></tr>
+        <tr><td>Only classes you actually use end up in the CSS file.</td><td>Class names must appear literally in the source; building them from string fragments at runtime breaks detection.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="note">
+    <span class="who">The last row matters</span>
+    Tailwind finds classes by scanning your files for strings that look like class names. <code>'bg-' + colour</code> would never be found. That is why <code>Chip</code> writes out the full class for each tone in a lookup table instead of assembling them.
+  </aside>
+
+  <!-- ============================================================ 8.2 -->
+  <h2><span class="sec">8.2</span>Tokens: the single source of every colour</h2>
+
+  <p>Tailwind 4 is configured in CSS, not in a JavaScript config file. Everything starts in <code>src/styles.css</code>:</p>
+
+<figure class="code"><figcaption><span class="path">src/styles.css</span><span>lines 1, 14–36</span></figcaption><pre>@import 'tailwindcss';
+
+<i>/*
+ * Design plan. One world: a floodlit five-a-side cage at night.
+ * Layout idea: the pitch is the backdrop, content rides over it on a dark sheet;
+ * one bib-orange action per screen, everything else stays chalk and navy.
+ */</i>
+<mark>@theme</mark> {
+  --color-night: #0b1220;    <i>/* sky behind the floodlights */</i>
+  --color-panel: #131d31;    <i>/* cards and sheets */</i>
+  --color-panel-2: #1c2942;  <i>/* raised controls */</i>
+  --color-line: #2b3957;     <i>/* hairlines */</i>
+  --color-chalk: #f1efe6;    <i>/* text, pitch markings */</i>
+  --color-mute: #9aa7bf;     <i>/* secondary text */</i>
+  --color-bib: #ff6b35;      <i>/* training-bib orange: the one accent */</i>
+  --color-bib-ink: #1d0d04;  <i>/* text on the accent */</i>
+  --color-turf: #34c77b;     <i>/* confirmed */</i>
+  --color-amber: #f5c04a;    <i>/* waiting */</i>
+  --color-danger: #ff7b86;   <i>/* errors */</i>
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, …;
+  --radius-card: 1.125rem;
+}</pre></figure>
+
+  <p>Each <code>--color-*</code> variable in <code>@theme</code> does two things. It becomes a normal CSS custom property, and it tells Tailwind to generate a family of utilities named after it:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 250" role="img" aria-labelledby="f81t">
+      <title id="f81t">The token --color-turf in @theme makes Tailwind generate bg-turf, text-turf, border-turf and opacity variants such as bg-turf/10. Components use those classes, and the generated CSS points back at the variable, so changing the token once changes every use.</title>
+      <rect x="20" y="70" width="210" height="96" rx="12" class="box focus"/>
+      <text x="38" y="100" class="s">styles.css · @theme</text>
+      <text x="38" y="128" class="m">--color-turf:</text>
+      <text x="38" y="148" class="m">  #34c77b;</text>
+
+      <rect x="300" y="30" width="230" height="176" rx="12" class="box lib"/>
+      <text x="318" y="58" class="s">Tailwind generates</text>
+      <text x="318" y="88" class="m t-turf">bg-turf</text>
+      <text x="318" y="112" class="m t-turf">text-turf</text>
+      <text x="318" y="136" class="m t-turf">border-turf</text>
+      <text x="318" y="160" class="m t-turf">bg-turf/10</text>
+      <text x="318" y="184" class="m t-turf">border-turf/40 …</text>
+
+      <rect x="600" y="30" width="340" height="80" rx="12" class="box"/>
+      <text x="618" y="58" class="s">components use them (ui.tsx, Chip)</text>
+      <text x="618" y="86" class="m">'border-turf/40 bg-turf/10 text-turf'</text>
+
+      <rect x="600" y="130" width="340" height="80" rx="12" class="box plat"/>
+      <text x="618" y="158" class="s">the browser receives</text>
+      <text x="618" y="186" class="m">.text-turf { color: var(--color-turf) }</text>
+
+      <path d="M230 118 H298" class="wire focus"/>
+      <path d="M530 80 H598" class="wire"/>
+      <path d="M770 110 V128" class="wire"/>
+      <path d="M600 186 C420 240 200 230 125 168" class="wire mute dash"/>
+      <text x="330" y="236" class="s">change the token once, every use follows</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 8.1.</b> From token to pixels. The slash suffix is an opacity modifier: <code>bg-turf/10</code> is turf green at 10% opacity, used for the soft fills behind status chips.</figcaption>
+  </figure>
+
+  <h3>The palette and what each colour means</h3>
+  <p>A colour in a design system should mean something, consistently. Here are Topane's tokens as rendered, with their jobs:</p>
+
+  <div class="swatches" role="list" aria-label="Colour tokens">
+    <div class="sw" role="listitem"><div class="chip" style="background:#0b1220;border-bottom:1px solid var(--line)"></div><div class="meta"><code>night</code> #0b1220<span class="role">Page background, the sky</span></div></div>
+    <div class="sw" role="listitem"><div class="chip" style="background:#131d31"></div><div class="meta"><code>panel</code> #131d31<span class="role">Cards and sheets</span></div></div>
+    <div class="sw" role="listitem"><div class="chip" style="background:#1c2942"></div><div class="meta"><code>panel-2</code> #1c2942<span class="role">Raised controls</span></div></div>
+    <div class="sw" role="listitem"><div class="chip" style="background:#2b3957"></div><div class="meta"><code>line</code> #2b3957<span class="role">Hairlines, borders</span></div></div>
+    <div class="sw" role="listitem"><div class="chip" style="background:#f1efe6"></div><div class="meta"><code>chalk</code> #f1efe6<span class="role">Text, pitch markings</span></div></div>
+    <div class="sw" role="listitem"><div class="chip" style="background:#9aa7bf"></div><div class="meta"><code>mute</code> #9aa7bf<span class="role">Secondary text</span></div></div>
+    <div class="sw" role="listitem"><div class="chip" style="background:#ff6b35"></div><div class="meta"><code>bib</code> #ff6b35<span class="role">The one action per screen</span></div></div>
+    <div class="sw" role="listitem"><div class="chip" style="background:#34c77b"></div><div class="meta"><code>turf</code> #34c77b<span class="role">Confirmed, success</span></div></div>
+    <div class="sw" role="listitem"><div class="chip" style="background:#f5c04a"></div><div class="meta"><code>amber</code> #f5c04a<span class="role">Waiting: invited, pending</span></div></div>
+    <div class="sw" role="listitem"><div class="chip" style="background:#ff7b86"></div><div class="meta"><code>danger</code> #ff7b86<span class="role">Errors, destructive</span></div></div>
+  </div>
+
+  <p style="margin-top:22px">Those meanings are applied with discipline. A lineup slot that is confirmed is turf everywhere: the chip on the Lineup screen, the segment of the squad meter on Matches, the "In lineup" button on Invite. A slot waiting for a reply is amber everywhere, and on the formation pitch it even pulses (<code>.pulse-amber</code>). A user who learns the code on one screen can read every other screen.</p>
+
+  <!-- ============================================================ 8.3 -->
+  <h2><span class="sec">8.3</span>The concept: a floodlit cage at night</h2>
+
+  <p>The comment at the top of the theme is a <dfn>design concept</dfn>, the one idea every visual decision is checked against. Topane's is "a floodlit five-a-side cage at night". It explains choices that would otherwise look arbitrary:</p>
+  <ul>
+    <li><strong>A dark navy base</strong>, not black: the sky above floodlights.</li>
+    <li><strong>Chalk white for text</strong>, warm rather than pure white: the colour of pitch markings.</li>
+    <li><strong>Training-bib orange as the only accent</strong>, reserved for the single committing action on each screen: Book Now, Pay, Set Up Match Lineup.</li>
+    <li><strong>Condensed, heavy, upper-case headlines</strong>: stadium signage (section 8.4).</li>
+    <li><strong>The 3D pitch as the backdrop</strong> on the home screen, with content riding over it on a dark sheet.</li>
+  </ul>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>"One accent, used only for the primary action" is a usability rule as much as an aesthetic one. If orange always means "this is the thing to press", users find the next step without reading. Spend the accent anywhere else and it stops meaning that.</p>
+  </div>
+
+  <!-- ============================================================ 8.4 -->
+  <h2><span class="sec">8.4</span>One variable font, two jobs</h2>
+
+  <p>Topane uses a single typeface, Archivo, as a <dfn>variable font</dfn>: one file that contains a continuous range of designs along two <dfn>axes</dfn>. The weight axis runs from 100 (hairline) to 900 (black). The width axis runs from 62% (very condensed) to 125% (expanded). The same file produces both the squeezed stadium headlines and the comfortable reading text. Try the axes yourself; this page uses the same font file as the app:</p>
+
+  <figure class="board wide">
+    <div class="widget">
+      <div id="axis-demo">Find your next pitch</div>
+      <div class="axis-controls">
+        <label for="ax-w">Width (wdth)</label><input id="ax-w" type="range" min="62" max="125" value="66"><output id="ax-w-o" for="ax-w">66%</output>
+        <label for="ax-g">Weight (wght)</label><input id="ax-g" type="range" min="100" max="900" step="10" value="800"><output id="ax-g-o" for="ax-g">800</output>
+      </div>
+      <div class="controls">
+        <button type="button" class="btn" data-preset="66,800">.display (66%, 800)</button>
+        <button type="button" class="btn" data-preset="72,750">.numeral (72%, 750)</button>
+        <button type="button" class="btn" data-preset="100,400">body text (100%, 400)</button>
+      </div>
+    </div>
+    <figcaption><b>Figure 8.2.</b> The two axes of the variable font. <code>font-stretch</code> in CSS drives the width axis; <code>font-weight</code> drives the weight axis. A static font would need a separate file for every combination.</figcaption>
+  </figure>
+
+  <p>Three small classes in <code>styles.css</code> name the useful points in that space:</p>
+
+  <figure class="board">
+    <div class="specimen">
+      <div class="row"><span><code>.display</code><br>66%, 800, upper case</span><span class="spec-display">Pitches near you</span></div>
+      <div class="row"><span><code>.numeral</code><br>72%, 750, tabular</span><span class="spec-numeral">25,000 IQD · 7:00 PM</span></div>
+      <div class="row"><span><code>.eyebrow</code><br>600, 13 px, muted</span><span class="spec-eyebrow">Your next match</span></div>
+      <div class="row"><span>body<br>100%, 400, 15 px</span><span class="spec-body">Book a five-a-side slot in minutes, fill your starting five with players nearby, and share the lineup.</span></div>
+    </div>
+    <figcaption><b>Figure 8.3.</b> The type scale as rendered with the real font. The body sets <code>font-variant-numeric: tabular-nums</code> so that every digit is the same width, which keeps prices and times aligned in columns.</figcaption>
+  </figure>
+
+  <aside class="note">
+    <span class="who">Why the font is inlined</span>
+    Recall from Lecture 2 that <code>assetsInlineLimit</code> embeds this 90 kB font in the CSS. The headline is the first thing on screen; inlining means it never flashes in a fallback font while a separate font file downloads.
+  </aside>
+
+  <!-- ============================================================ 8.5 -->
+  <h2><span class="sec">8.5</span>Layers: who wins when styles collide</h2>
+
+  <p><code>styles.css</code> defines a few shared classes, <code>.card</code>, <code>.display</code>, <code>.eyebrow</code> and <code>.numeral</code>, and it places them inside <code>@layer components</code>. That one line decides what happens when a shared class and a utility disagree:</p>
+
+<figure class="code"><figcaption><span class="path">src/styles.css</span><span>lines 82–111, abridged</span></figcaption><pre><mark>@layer components</mark> {
+  .display { font-stretch: 66%; font-weight: 800; text-transform: uppercase; line-height: 0.9; }
+  .eyebrow { font-weight: 600; font-size: 13px; letter-spacing: 0.01em; color: var(--color-mute); }
+  .numeral { font-stretch: 72%; font-weight: 750; letter-spacing: 0.01em; }
+  .card    { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: var(--radius-card); }
+}</pre></figure>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 200" role="img" aria-labelledby="f84t">
+      <title id="f84t">Tailwind's cascade layers in order: theme, base, components, utilities. Later layers win regardless of selector specificity, so a utility such as border-bib/40 overrides the border colour set by the card component class.</title>
+      <rect x="20" y="60" width="200" height="70" rx="12" class="box"/><text x="40" y="90" class="h">theme</text><text x="40" y="112" class="s">the tokens</text>
+      <rect x="250" y="60" width="200" height="70" rx="12" class="box"/><text x="270" y="90" class="h">base</text><text x="270" y="112" class="s">resets, body, focus ring</text>
+      <rect x="480" y="60" width="200" height="70" rx="12" class="box data"/><text x="500" y="90" class="h">components</text><text x="500" y="112" class="s">.card .display …</text>
+      <rect x="710" y="60" width="230" height="70" rx="12" class="box focus"/><text x="730" y="90" class="h">utilities</text><text x="730" y="112" class="s">p-4 border-bib/40 …</text>
+      <path d="M40 160 H920" class="wire"/>
+      <text x="480" y="186" text-anchor="middle" class="s">later layers win, whatever the selector specificity</text>
+      <text x="480" y="40" text-anchor="middle" class="m">&lt;section className="card … border-bib/40 p-4"&gt;  → border is orange, not the card's line colour</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 8.4.</b> Cascade layers. Because <code>.card</code> sits in the components layer, any utility on the same element overrides it. The "Ready to build your squad?" card on the confirmation screen relies on exactly this to tint its border orange.</figcaption>
+  </figure>
+
+  <p>Without layers, which rule wins would depend on selector specificity and on the order the rules happen to appear in the file, which is fragile. With layers, the rule is simple: utilities always beat components, components always beat base. You can see what happens without that discipline in the bug we fixed while building this course: a <code>.lecture ol</code> rule out-ranked a <code>.strip</code> class because it had higher specificity.</p>
+
+  <!-- ============================================================ 8.6 -->
+  <h2><span class="sec">8.6</span>From phone to desktop</h2>
+
+  <p>Tailwind is <dfn>mobile-first</dfn>: an unprefixed class applies at every width, and a prefix such as <code>md:</code> adds or overrides a rule from that width upward. Topane uses one main breakpoint, <code>md</code>, at 768 px:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Concern</th><th>Phone</th><th>From 768 px (<code>md:</code>)</th></tr></thead>
+      <tbody>
+        <tr><td>Navigation</td><td><code>TabBar</code> at the bottom, <code>MobileTopBar</code> at the top</td><td><code>DesktopNav</code> at the top; both mobile bars get <code>md:hidden</code></td></tr>
+        <tr><td>Space for the bars</td><td><code>main</code> has <code>pt-14 pb-16</code></td><td><code>md:pt-16 md:pb-0</code></td></tr>
+        <tr><td>The action bar</td><td><code>bottom-16</code>, sitting on the tab bar</td><td><code>md:bottom-0</code></td></tr>
+        <tr><td>Reading column</td><td>Full width with 16 px gutters</td><td>Flow screens stay at 560 px; list screens widen to 880 px</td></tr>
+        <tr><td>Lists</td><td>One column</td><td><code>md:grid-cols-2</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Keeping flow screens narrow even on a wide monitor is deliberate. A booking form stretched to 1,400 pixels is harder to scan, not easier. The extra width goes to screens where it helps: the pitch list, the map and the players grid.</p>
+
+  <h3>Container queries for the lineup pitch</h3>
+  <p>One component needs a different kind of responsiveness. The formation pitch can be wide on a desktop or narrow on a phone, and its player figures should scale with <em>the pitch</em>, not with the window. So it uses a <dfn>container query</dfn>:</p>
+
+<figure class="code"><figcaption><span class="path">src/components/FormationPitch.tsx</span><span>lines 175, 191</span></figcaption><pre>&lt;div className="<mark>@container</mark> relative mx-auto aspect-[5/8] w-full max-w-[420px] …"&gt;
+  …
+  &lt;span className="block w-[clamp(36px,<mark>11.5cqw</mark>,52px)] …"&gt;</pre></figure>
+
+  <p><code>@container</code> marks the pitch as a container. <code>cqw</code> is a unit equal to 1% of that container's width. So each figure is 11.5% as wide as the pitch, never smaller than 36 px or larger than 52 px, wherever the pitch appears.</p>
+
+  <!-- ============================================================ 8.7 -->
+  <h2><span class="sec">8.7</span>Illustration without image files</h2>
+
+  <p>Open the network panel and you will find that Topane loads no images at all. Every picture is drawn in code:</p>
+  <ul>
+    <li><strong><code>PitchThumb</code></strong> draws a small pitch in SVG and tints it with <code>hsl(hue 46% 30%)</code>, using the <code>hue</code> field on each pitch so every venue gets its own green.</li>
+    <li><strong><code>FormationPitch</code></strong> draws the pitch markings and each footballer (head, kit, shorts, socks, boots) as SVG paths, coloured by team.</li>
+    <li><strong>The map</strong> is an SVG of ring roads computed with sine and cosine.</li>
+    <li><strong>The favicon</strong> is an SVG written inline in <code>index.html</code> as a data URL.</li>
+    <li><strong>The 3D scene's textures</strong> are painted onto canvases at runtime (Lecture 10).</li>
+  </ul>
+  <p>The benefits stack up: no extra requests, perfect sharpness at any size, colours computed from data (each venue's <code>hue</code>, each team's kit), and nothing that a strict content security policy has to allow from outside. One caveat, picked up in the exercise below: these drawings use literal hex values, so they do not follow the tokens if the palette changes.</p>
+
+  <!-- ============================================================ 8.8 -->
+  <h2><span class="sec">8.8</span>Accessibility lives in the styles too</h2>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Rule</th><th>Where you see it</th></tr></thead>
+      <tbody>
+        <tr><td>Keyboard focus is always visible</td><td>A global <code>:focus-visible</code> outline in <code>styles.css</code>; the pitch card shows the ring around the whole card through its link's <code>::after</code>.</td></tr>
+        <tr><td>Touch targets are at least 44 px</td><td><code>min-h-12</code> on buttons, <code>min-h-11</code> and <code>size-11</code> on small controls, <code>min-h-10</code> on chips.</td></tr>
+        <tr><td>Colour is never the only signal</td><td>Status chips always contain words: "Confirmed", "Invited". Booked slots are struck through as well as greyed.</td></tr>
+        <tr><td>Hidden text for screen readers</td><td><code>sr-only</code> spans such as ", home Defender, waiting for reply" on the formation pitch.</td></tr>
+        <tr><td>Motion can be reduced</td><td><code>.pulse-amber</code> and the spinner slow down or stop under <code>prefers-reduced-motion</code> or <code>html[data-motion='reduced']</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="try">
+    <span class="label">Try it yourself</span>
+    <p>In <code>src/styles.css</code>, change <code>--color-bib</code> to a blue such as <code>#3b82f6</code> and save with the dev server running. The primary buttons, the tab marker, the wordmark's full stop and the orange chips all follow at once, with no component file changed.</p>
+    <p>Now look for what did <em>not</em> change: the orange home kit and stand trim in the 3D scene, the away kit on the lineup pitch, and the slightly lighter orange when you hover a primary button. Search the code for <code>ff6b35</code> and <code>ff7d4d</code> to find out why: <code>PitchScene.tsx</code> and <code>FormationPitch.tsx</code> define their own colour constants, and the hover colour is written as <code>hover:bg-[#ff7d4d]</code>. Every hard-coded hex is a small leak in the token system. Explain which of those leaks are justified (three.js materials cannot read CSS variables) and which could be fixed. Then put the original value back.</p>
+  </div>
+
+  <!-- ============================================================ recall -->
+  <section class="recall" aria-labelledby="recall-h">
+    <h2 id="recall-h"><span class="sec">Before the next lecture</span>Check your understanding</h2>
+
+    <details><summary>What two things does <code>--color-turf: #34c77b</code> inside <code>@theme</code> produce?</summary>
+      <div><p>A CSS custom property, <code>--color-turf</code>, available anywhere; and a family of Tailwind utilities named after it, such as <code>bg-turf</code>, <code>text-turf</code>, <code>border-turf</code> and opacity variants like <code>bg-turf/10</code>.</p></div></details>
+
+    <details><summary>Why does <code>Chip</code> write out full class names in a lookup table instead of building <code>'text-' + tone</code>?</summary>
+      <div><p>Tailwind finds classes by scanning the source for literal strings. A name assembled at runtime never appears in the source, so its CSS would not be generated.</p></div></details>
+
+    <details><summary>State Topane's accent rule and explain why it is a usability rule, not just a style choice.</summary>
+      <div><p>Bib orange is reserved for the one committing action on each screen. Because orange consistently means "the next step", users find it without reading; using it decoratively would erode that signal.</p></div></details>
+
+    <details><summary>How does one font file give both condensed headlines and normal body text?</summary>
+      <div><p>It is a variable font with a width axis (62% to 125%) and a weight axis (100 to 900). CSS <code>font-stretch</code> and <code>font-weight</code> select any point along them; <code>.display</code> uses 66% and 800.</p></div></details>
+
+    <details><summary>A section has both the <code>card</code> class and <code>border-bib/40</code>. Which border colour wins, and why?</summary>
+      <div><p>The orange from <code>border-bib/40</code>. <code>.card</code> is in the components layer and utilities are in a later layer; later layers win regardless of selector specificity.</p></div></details>
+
+    <details><summary>Why does the formation pitch size its players with <code>cqw</code> rather than <code>vw</code>?</summary>
+      <div><p><code>cqw</code> is relative to the nearest container, here the pitch itself, so the players scale with the pitch wherever it is placed. <code>vw</code> would tie them to the window width, which is wrong when the pitch is capped at 420 px on a wide screen.</p></div></details>
+  </section>
+
+  <nav class="next-prev" aria-label="Lecture navigation">
+    <a href="../07-the-two-task-flows/index.html"><span class="dir">Previous lecture</span><span class="ttl">7. The two task flows</span></a>
+    <a class="next" href="../09-motion-and-scroll/index.html"><span class="dir">Next lecture</span><span class="ttl">9. Motion and scroll</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+
+<script>
+(function () {
+  var demo = document.getElementById('axis-demo');
+  var w = document.getElementById('ax-w'), g = document.getElementById('ax-g');
+  var wo = document.getElementById('ax-w-o'), go = document.getElementById('ax-g-o');
+  function apply() {
+    demo.style.fontStretch = w.value + '%';
+    demo.style.fontWeight = g.value;
+    demo.style.textTransform = Number(w.value) >= 95 && Number(g.value) <= 500 ? 'none' : 'uppercase';
+    wo.textContent = w.value + '%';
+    go.textContent = g.value;
+  }
+  w.addEventListener('input', apply);
+  g.addEventListener('input', apply);
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var p = b.getAttribute('data-preset').split(',');
+      w.value = p[0]; g.value = p[1]; apply();
+    });
+  });
+  apply();
+})();
+</script>
+</body>
+</html>

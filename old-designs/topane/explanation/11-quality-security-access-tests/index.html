@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. Quality: security, access, tests · Topane architecture</title>
+<meta name="description" content="The qualities that hold Topane together: a threat model for a client-only app, the content security policy and response headers, validation at every edge, accessibility mapped to WCAG, the unit tests and what they leave out, and a capstone exercise.">
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-start" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-bib" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff6b35"/></marker>
+    <marker id="ar-turf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#34c77b"/></marker>
+    <marker id="ar-sky" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6fa8ff"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="../index.html">Topane<span>.</span></a>
+    <span class="where">Lecture 11 of 11: Quality: security, access, tests</span>
+    <nav aria-label="Lecture">
+      <a href="../10-the-3d-scene/index.html">Previous</a>
+      <a href="../index.html">Contents</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <div class="lecture-head">
+    <div class="shirt" aria-hidden="true">11</div>
+    <h1>Quality: security, access, tests</h1>
+    <p class="lede">Our final lecture is about the qualities you cannot see in a screenshot: is it safe, can everyone use it, and how do we know it still works after the next change? We build a threat model for an app with no server, read the security policy line by line, map the accessibility work to the standard, look honestly at what the tests do and do not cover, and finish with an exercise that uses the whole course.</p>
+  </div>
+
+  <ol class="strip" aria-label="All lectures">
+    <li><a href="../01-the-big-picture/index.html" title="The big picture">1</a></li>
+    <li><a href="../02-build-and-tooling/index.html" title="Build and tooling">2</a></li>
+    <li><a href="../03-react-and-components/index.html" title="React and components">3</a></li>
+    <li><a href="../04-routing-and-the-app-shell/index.html" title="Routing and the app shell">4</a></li>
+    <li><a href="../05-state-and-persistence/index.html" title="State and persistence">5</a></li>
+    <li><a href="../06-the-domain-data-and-time/index.html" title="The domain: data and time">6</a></li>
+    <li><a href="../07-the-two-task-flows/index.html" title="The two task flows">7</a></li>
+    <li><a href="../08-styling-and-the-design-system/index.html" title="Styling and the design system">8</a></li>
+    <li><a href="../09-motion-and-scroll/index.html" title="Motion and scroll">9</a></li>
+    <li><a href="../10-the-3d-scene/index.html" title="The 3D scene">10</a></li>
+    <li><a href="../11-quality-security-access-tests/index.html" aria-current="page" title="Quality: security, access, tests">11</a></li>
+  </ol>
+
+  <!-- ============================================================ 11.1 -->
+  <h2><span class="sec">11.1</span>A threat model for an app with no server</h2>
+
+  <p>"There's no backend, so there's nothing to attack" is a tempting conclusion, and it is wrong. A <dfn>threat model</dfn> asks three questions: what can an attacker control, what could they achieve, and what stops them? For Topane:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>What an attacker controls</th><th>What they might try</th><th>What stops it</th></tr></thead>
+      <tbody>
+        <tr><td>A link they send you</td><td>A crafted address such as <code>#/lineup/&lt;img src=x onerror=…&gt;</code> to inject markup</td><td>Parameters validated before use (Lecture 4); React renders text, never HTML</td></tr>
+        <tr><td>Saved data in your browser, via an extension or shared device</td><td>A booking with a script in its id, a price of 1, a fake player</td><td><code>sanitizePersisted</code> rebuilds everything; id and price recomputed (Lecture 5)</td></tr>
+        <tr><td>Text typed into search boxes</td><td>Very long or HTML-looking input</td><td><code>maxLength</code>, trimming, slicing; rendered only as text</td></tr>
+        <tr><td>A page that frames Topane</td><td><dfn>Clickjacking</dfn>: invisible Topane under a decoy, tricking you into tapping Pay</td><td><code>frame-ancestors 'none'</code> and <code>X-Frame-Options: DENY</code></td></tr>
+        <tr><td>A compromised script from elsewhere</td><td>Loading code from another origin</td><td><code>script-src 'self'</code>: only the app's own files may run</td></tr>
+        <tr><td>Fast or repeated taps</td><td>A double charge</td><td>The <code>paying</code> lock and the re-check in <code>createBooking</code> (Lecture 7)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Note what is absent: there is no user database to leak, no passwords, no payment card details. The best protection for data is not to collect it, and this demo collects nothing that leaves the device.</p>
+
+  <!-- ============================================================ 11.2 -->
+  <h2><span class="sec">11.2</span>Why React makes injection hard</h2>
+
+  <p>The classic browser attack is <dfn>cross-site scripting</dfn> (XSS): getting attacker-controlled text interpreted as HTML or script. The root cause is always the same: a string concatenated into markup. React closes that door by default. When you write <code>{query}</code> in JSX, React sets it as a text node, so <code>&lt;img src=x&gt;</code> appears on screen as those literal characters.</p>
+
+<figure class="code"><figcaption><span class="path">src/pages/Invite.tsx</span><span>line 180</span></figcaption><pre>&lt;p className="mt-6 text-mute"&gt;No players match “<mark>{query.trim()}</mark>”.&lt;/p&gt;   <i>// a text node, whatever query contains</i></pre></figure>
+
+  <p>React does have an escape hatch for raw HTML, deliberately named <code>dangerouslySetInnerHTML</code>. A search of <code>src/</code> finds no use of it, nor of <code>innerHTML</code>, <code>eval</code>, <code>new Function</code> or <code>document.write</code>. The same search also finds no <code>fetch</code>, <code>XMLHttpRequest</code> or <code>WebSocket</code>, which confirms the README's claim that the app makes no network calls.</p>
+
+  <div class="try">
+    <span class="label">A habit worth keeping</span>
+    <p>That search is a five-second audit you can run on any React project: <code>grep -rE "dangerouslySetInnerHTML|innerHTML|eval\(" src</code>. Every hit deserves a careful look.</p>
+  </div>
+
+  <!-- ============================================================ 11.3 -->
+  <h2><span class="sec">11.3</span>The content security policy, line by line</h2>
+
+  <p>Validation and escaping are the first line of defence. The <dfn>content security policy</dfn> (CSP) is the second: even if an attacker somehow got markup into the page, the browser itself would refuse to run anything the policy does not allow. Lecture 2 showed how it gets into the build; here is what each directive means.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 280" role="img" aria-labelledby="f111t">
+      <title id="f111t">The browser checks every request and script against the policy. The app's own scripts, styles, fonts and data-URL images are allowed. An inline script, a script from another origin, a form submission, a plugin object or framing by another site are all blocked.</title>
+      <rect x="380" y="20" width="200" height="240" rx="16" class="box focus"/>
+      <text x="480" y="56" text-anchor="middle" class="c">CSP</text>
+      <text x="480" y="80" text-anchor="middle" class="s">enforced by the browser,</text>
+      <text x="480" y="98" text-anchor="middle" class="s">not by the app</text>
+      <rect x="20" y="24" width="300" height="40" rx="9" class="box data"/><text x="36" y="49" class="s"><tspan style="fill:var(--chalk)">/assets/index-[hash].js</tspan>  same origin</text>
+      <rect x="20" y="76" width="300" height="40" rx="9" class="box data"/><text x="36" y="101" class="s"><tspan style="fill:var(--chalk)">inline style</tspan>  set by Motion and GSAP</text>
+      <rect x="20" y="128" width="300" height="40" rx="9" class="box data"/><text x="36" y="153" class="s"><tspan style="fill:var(--chalk)">data: font, data: favicon</tspan></text>
+      <rect x="20" y="180" width="300" height="40" rx="9" class="box data"/><text x="36" y="205" class="s"><tspan style="fill:var(--chalk)">blob: worker</tspan>  used by libraries</text>
+      <path d="M320 44 H378" class="wire data"/><path d="M320 96 H378" class="wire data"/><path d="M320 148 H378" class="wire data"/><path d="M320 200 H378" class="wire data"/>
+      <text x="170" y="250" text-anchor="middle" class="s t-turf">allowed</text>
+
+      <rect x="640" y="20" width="300" height="38" rx="9" class="box" style="stroke:var(--danger)"/><text x="656" y="44" class="s"><tspan style="fill:var(--chalk)">&lt;script&gt;inline&lt;/script&gt;</tspan>  script-src</text>
+      <rect x="640" y="68" width="300" height="38" rx="9" class="box" style="stroke:var(--danger)"/><text x="656" y="92" class="s"><tspan style="fill:var(--chalk)">https://evil.example/x.js</tspan>  script-src</text>
+      <rect x="640" y="116" width="300" height="38" rx="9" class="box" style="stroke:var(--danger)"/><text x="656" y="140" class="s"><tspan style="fill:var(--chalk)">&lt;form action=…&gt; submit</tspan>  form-action</text>
+      <rect x="640" y="164" width="300" height="38" rx="9" class="box" style="stroke:var(--danger)"/><text x="656" y="188" class="s"><tspan style="fill:var(--chalk)">&lt;object&gt; / &lt;embed&gt;</tspan>  object-src</text>
+      <rect x="640" y="212" width="300" height="38" rx="9" class="box" style="stroke:var(--danger)"/><text x="656" y="236" class="s"><tspan style="fill:var(--chalk)">framed by another site</tspan>  frame-ancestors</text>
+      <path d="M638 39 H582" class="wire mute"/><path d="M638 87 H582" class="wire mute"/><path d="M638 135 H582" class="wire mute"/><path d="M638 183 H582" class="wire mute"/><path d="M638 231 H582" class="wire mute"/>
+      <text x="790" y="272" text-anchor="middle" class="s" style="fill:var(--danger)">blocked</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 11.1.</b> The policy as a gatekeeper. Everything on the left is something the app genuinely needs; everything on the right is something it never does, so forbidding it costs nothing and removes whole classes of attack.</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Directive</th><th>Meaning</th><th>Why this value</th></tr></thead>
+      <tbody>
+        <tr><td><code>default-src 'self'</code></td><td>Anything not listed below may only come from this origin.</td><td>A safe fallback.</td></tr>
+        <tr><td><code>script-src 'self'</code></td><td>Only script files from this origin. No inline scripts, no <code>eval</code>.</td><td>The single most important line against XSS.</td></tr>
+        <tr><td><code>style-src 'self' 'unsafe-inline'</code></td><td>Stylesheets from this origin, plus inline <code>style</code> attributes.</td><td>Motion and GSAP animate by writing inline styles. A known, accepted trade-off: injected styles are far less dangerous than injected scripts.</td></tr>
+        <tr><td><code>img-src 'self' data: blob:</code></td><td>Images from here or encoded inline.</td><td>The favicon is a data URL; canvases may produce blobs.</td></tr>
+        <tr><td><code>font-src 'self' data:</code></td><td>Fonts from here or inline.</td><td>The inlined Archivo font (Lecture 2).</td></tr>
+        <tr><td><code>connect-src 'self'</code></td><td>Network requests only to this origin.</td><td>The app makes none, so nothing can be sent elsewhere.</td></tr>
+        <tr><td><code>worker-src 'self' blob:</code></td><td>Web workers from here or from blobs.</td><td>Room for libraries that spin up workers.</td></tr>
+        <tr><td><code>object-src 'none'</code></td><td>No plugins.</td><td>Nothing needs them.</td></tr>
+        <tr><td><code>base-uri 'self'</code></td><td>A <code>&lt;base&gt;</code> tag cannot point relative URLs elsewhere.</td><td>Blocks a subtle redirection trick.</td></tr>
+        <tr><td><code>form-action 'none'</code></td><td>Forms cannot submit anywhere.</td><td>The one form, the home search, is handled in JavaScript with <code>preventDefault</code>.</td></tr>
+        <tr><td><code>frame-ancestors 'none'</code></td><td>No other site may frame this page.</td><td>Clickjacking. Header only: ignored in a meta tag (Lecture 2).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>The other response headers</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Header</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>X-Content-Type-Options: nosniff</code></td><td>The browser must trust the declared file type and never guess, so a text file cannot be run as script.</td></tr>
+        <tr><td><code>X-Frame-Options: DENY</code></td><td>The older form of <code>frame-ancestors 'none'</code>, for older browsers.</td></tr>
+        <tr><td><code>Referrer-Policy: no-referrer</code></td><td>Leaving the app (the "Get directions" link) does not tell Google Maps which booking page you came from. <code>index.html</code> sets the same as a meta tag.</td></tr>
+        <tr><td><code>Permissions-Policy: camera=(), …</code></td><td>The page may not ask for camera, microphone, location or payment APIs at all.</td></tr>
+        <tr><td><code>Strict-Transport-Security</code></td><td>Browsers must use HTTPS for this site for two years, defeating downgrade attacks.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>The one outbound link, "Get directions", adds <code>rel="noopener noreferrer"</code>, so the opened Google Maps tab cannot reach back into Topane's window, and its query is built with <code>encodeURIComponent</code>, so a venue name can never break out of the URL.</p>
+
+  <!-- ============================================================ 11.4 -->
+  <h2><span class="sec">11.4</span>Every door, checked once</h2>
+
+  <p>Across the course we have met the same pattern again and again. Here it is in one picture:</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 380" role="img" aria-labelledby="f112t">
+      <title id="f112t">Six doors through which data enters: route parameters, query strings, navigation state, localStorage, typed text and the clipboard. Each has a checker at the boundary: getPitch, parseDateKey, parseHour and the slug pattern; pick; dateFromState; sanitizePersisted; maxLength and trimming; and useCopy's failure state. Inside the boundary, code trusts its types.</title>
+      <rect x="560" y="20" width="380" height="340" rx="18" class="box data" style="fill:rgb(52 199 123 / .06)"/>
+      <text x="750" y="170" text-anchor="middle" class="c">inside: typed, trusted</text>
+      <text x="750" y="196" text-anchor="middle" class="s">screens, store actions, derived values</text>
+      <text x="750" y="216" text-anchor="middle" class="s">never re-check what the boundary checked</text>
+      <line x1="560" y1="30" x2="560" y2="350" stroke="var(--bib)" stroke-width="3" stroke-dasharray="8 6"/>
+
+      <g>
+        <rect x="20" y="24" width="200" height="42" rx="9" class="box plat"/><text x="36" y="50" class="s"><tspan style="fill:var(--chalk)">route params</tspan></text>
+        <rect x="20" y="80" width="200" height="42" rx="9" class="box plat"/><text x="36" y="106" class="s"><tspan style="fill:var(--chalk)">query string</tspan></text>
+        <rect x="20" y="136" width="200" height="42" rx="9" class="box plat"/><text x="36" y="162" class="s"><tspan style="fill:var(--chalk)">navigation state</tspan></text>
+        <rect x="20" y="192" width="200" height="42" rx="9" class="box plat"/><text x="36" y="218" class="s"><tspan style="fill:var(--chalk)">localStorage</tspan></text>
+        <rect x="20" y="248" width="200" height="42" rx="9" class="box plat"/><text x="36" y="274" class="s"><tspan style="fill:var(--chalk)">typed text</tspan></text>
+        <rect x="20" y="304" width="200" height="42" rx="9" class="box plat"/><text x="36" y="330" class="s"><tspan style="fill:var(--chalk)">clipboard</tspan></text>
+      </g>
+      <g>
+        <rect x="280" y="24" width="250" height="42" rx="9" class="box focus"/><text x="294" y="50" class="m">getPitch · parseDateKey · parseHour · SLUG</text>
+        <rect x="280" y="80" width="250" height="42" rx="9" class="box focus"/><text x="294" y="106" class="m">pick(value, allowed, fallback)</text>
+        <rect x="280" y="136" width="250" height="42" rx="9" class="box focus"/><text x="294" y="162" class="m">dateFromState(location.state)</text>
+        <rect x="280" y="192" width="250" height="42" rx="9" class="box focus"/><text x="294" y="218" class="m">safeStorage + sanitizePersisted</text>
+        <rect x="280" y="248" width="250" height="42" rx="9" class="box focus"/><text x="294" y="274" class="m">maxLength · trim · slice(0, 60)</text>
+        <rect x="280" y="304" width="250" height="42" rx="9" class="box focus"/><text x="294" y="330" class="m">useCopy: 'failed' state</text>
+      </g>
+      <path d="M220 45 H278" class="wire"/><path d="M220 101 H278" class="wire"/><path d="M220 157 H278" class="wire"/><path d="M220 213 H278" class="wire"/><path d="M220 269 H278" class="wire"/><path d="M220 325 H278" class="wire"/>
+      <path d="M530 45 H600" class="wire data"/><path d="M530 101 H600" class="wire data"/><path d="M530 157 H600" class="wire data"/><path d="M530 213 H600" class="wire data"/><path d="M530 269 H600" class="wire data"/><path d="M530 325 H600" class="wire data"/>
+    </svg>
+    </div>
+    <figcaption><b>Figure 11.2.</b> The boundary. Six doors, six checkers, one rule: validate at the edge, then trust the types inside. The clipboard is the odd one out: there the "untrusted" party is the browser, which may refuse the write, so the hook reports failure instead of assuming success.</figcaption>
+  </figure>
+
+  <!-- ============================================================ 11.5 -->
+  <h2><span class="sec">11.5</span>Accessibility, mapped to the standard</h2>
+
+  <p>The <dfn>Web Content Accessibility Guidelines</dfn> (WCAG) are the international standard for accessible web content. For an HCI project it is useful to be able to point from each practice in the code to the criterion it serves:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>WCAG criterion</th><th>Level</th><th>How Topane meets it</th></tr></thead>
+      <tbody>
+        <tr><td>1.1.1 Non-text content</td><td>A</td><td>The 3D scene is one <code>role="img"</code> with a full description; decorative icons are <code>aria-hidden</code>; the formation pitch has hidden text per player.</td></tr>
+        <tr><td>1.4.1 Use of colour</td><td>A</td><td>Statuses always carry words ("Confirmed", "Invited"); booked slots are struck through as well as dimmed.</td></tr>
+        <tr><td>2.2.2 Pause, stop, hide</td><td>A</td><td>The camera's idle drift has a "Pause camera" button.</td></tr>
+        <tr><td>2.3.3 Animation from interactions</td><td>AAA</td><td>The OS setting and an in-app switch both reduce motion everywhere (Lecture 9).</td></tr>
+        <tr><td>2.4.3 Focus order</td><td>A</td><td>Focus moves into each new screen on navigation (Lecture 4).</td></tr>
+        <tr><td>2.4.7 Focus visible</td><td>AA</td><td>A global <code>:focus-visible</code> outline, including round whole-card links.</td></tr>
+        <tr><td>2.5.8 Target size (minimum)</td><td>AA</td><td>Controls are 40 to 48 px tall, well above the 24 px minimum.</td></tr>
+        <tr><td>3.3.1 Error identification</td><td>A</td><td>Payment failures appear in a <code>role="alert"</code> box with the reason and a way forward.</td></tr>
+        <tr><td>4.1.2 Name, role, value</td><td>A</td><td><code>aria-pressed</code> on toggles, <code>role="switch"</code> with <code>aria-checked</code>, a proper <code>tablist</code> on Matches, <code>aria-expanded</code> on "Change", <code>aria-current</code> on navigation, <code>role="alertdialog"</code> for the reset confirmation.</td></tr>
+        <tr><td>4.1.3 Status messages</td><td>AA</td><td>Toasts in a <code>role="status"</code> live region; the lineup status line and the Pitches result count are <code>aria-live="polite"</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="note">
+    <span class="who">Honest limits</span>
+    A table like this shows intent, not compliance. Only testing with real assistive technology (a screen reader such as NVDA or VoiceOver, keyboard-only use, zoom to 400%) and with disabled users can confirm it. That would make a strong section in an HCI evaluation.
+  </aside>
+
+  <!-- ============================================================ 11.6 -->
+  <h2><span class="sec">11.6</span>The tests: what they cover and what they don't</h2>
+
+  <p>Run <code>npm test</code> and Vitest reports:</p>
+
+<figure class="code"><figcaption><span class="path">terminal</span><span>npm test</span></figcaption><pre> Test Files  <mark>2 passed</mark> (2)
+      Tests  <mark>17 passed</mark> (17)
+   Duration  762ms</pre></figure>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>File</th><th>Group</th><th>What is checked</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="4"><code>lib/logic.test.ts</code></td><td>Dates and hours (4)</td><td>Impossible dates rejected; only whole opening hours accepted; the five-day window; slot formatting and booking id shape.</td></tr>
+        <tr><td>Slot state (3)</td><td>Started slots are "passed", own bookings "yours"; results are stable; a full day is skipped.</td></tr>
+        <tr><td>Saved state (4)</td><td>Valid data kept with id and price recomputed; bad pitch, method, hour, player or position dropped; duplicates and junk ignored; slugs.</td></tr>
+        <tr><td>Away side (2)</td><td>Always a 1-1-2-1 of five distinct opponents; the same opponents for the same match.</td></tr>
+        <tr><td><code>three/players.test.ts</code></td><td>Player models (4)</td><td>Every pose builds, is coloured per vertex and stands on the turf; numbers on chest and back; where each player touches the turf; the tackling boot reaches ball height.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Notice where the tests are aimed: entirely at the pure logic layer from Lecture 1's diagram. That is a deliberate and sensible choice. Those functions encode the rules, they are fast to test (the whole suite runs in under a second), and they are deterministic because <code>now</code> is passed in rather than read from the clock:</p>
+
+<figure class="code"><figcaption><span class="path">src/lib/logic.test.ts</span><span>lines 15, 46–52</span></figcaption><pre>const NOW = <mark>new Date(2026, 9, 29, 10, 0)</mark>; <i>// Thu 29 Oct 2026, 10:00</i>
+
+it('marks started slots as passed and own bookings as yours', () =&gt; {
+  const late = new Date(2026, 9, 29, 19, 30);
+  expect(slotState('safeen', '2026-10-29', 19, [], <mark>late</mark>)).toBe('passed');
+  const own = [{ pitchId: 'safeen', dateKey: '2026-10-30', hour: 19 }];
+  expect(slotState('safeen', '2026-10-30', 19, own, <mark>NOW</mark>)).toBe('yours');
+});</pre></figure>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 300" role="img" aria-labelledby="f113t">
+      <title id="f113t">The testing pyramid. The base, unit tests of pure logic, exists with seventeen tests. The middle layer, component tests that render screens and click them, does not exist yet. The top, end-to-end tests that drive the real app in a browser through both task flows, does not exist yet.</title>
+      <path d="M480 24 L620 120 L340 120 Z" class="box ghost"/>
+      <text x="480" y="92" text-anchor="middle" class="h t-mute">End to end</text>
+      <path d="M340 132 L620 132 L740 210 L220 210 Z" class="box ghost"/>
+      <text x="480" y="178" text-anchor="middle" class="h t-mute">Component</text>
+      <path d="M220 222 L740 222 L860 290 L100 290 Z" class="box data"/>
+      <text x="480" y="262" text-anchor="middle" class="h">Unit: pure logic · 17 tests ✓</text>
+
+      <text x="650" y="64" class="s">drive the built app in a real browser through</text>
+      <text x="650" y="82" class="s">flow 1 and flow 2 (e.g. with Playwright)</text>
+      <text x="770" y="160" class="s">render Review, press Pay twice,</text>
+      <text x="770" y="178" class="s">assert one booking (Testing Library)</text>
+      <text x="20" y="160" class="s t-bib">not written yet:</text>
+      <text x="20" y="178" class="s">the two dashed layers</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 11.3.</b> The testing pyramid. Many fast unit tests at the base, fewer and slower tests above. Topane has a solid base. The two upper layers would catch a different class of bug, such as a button wired to the wrong action or a route that renders the wrong screen, which unit tests cannot see.</figcaption>
+  </figure>
+
+  <div class="key">
+    <span class="label">Key idea</span>
+    <p>Test the rules where they live, as pure functions, and the architecture repays you: no browser, no mocks, no flakiness. The design decisions that made <code>lib/</code> pure (Lecture 1) are the same ones that made it testable.</p>
+  </div>
+
+  <!-- ============================================================ 11.7 -->
+  <h2><span class="sec">11.7</span>The course in one picture</h2>
+
+  <p>We started with seven layers and three ideas. Here they are again, now that you know what is inside each box.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 400" role="img" aria-labelledby="f114t">
+      <title id="f114t">Summary. The address and saved data enter through validated doors. The router picks a screen inside the app shell. Screens read the store and derive everything else, and change the store only through actions. Persist saves the store. The home screen hosts a lazily loaded 3D scene driven by scroll progress through a ref. Around it all: the build, the security policy and the tests.</title>
+      <rect x="20" y="20" width="920" height="360" rx="18" class="box ghost"/>
+      <text x="40" y="48" class="s">build (Vite, tsc) · security policy and headers · tests · deployed as static files</text>
+
+      <rect x="40" y="70" width="170" height="60" rx="10" class="box plat"/><text x="56" y="96" class="h">Address bar</text><text x="56" y="116" class="m">#/book/…</text>
+      <rect x="40" y="290" width="140" height="60" rx="10" class="box plat"/><text x="54" y="316" class="h">localStorage</text><text x="54" y="336" class="m">topane-demo-v1</text>
+
+      <rect x="270" y="70" width="180" height="60" rx="10" class="box"/><text x="286" y="96" class="h">Router + AppShell</text><text x="286" y="116" class="s">L4</text>
+      <rect x="510" y="70" width="190" height="130" rx="12" class="box focus"/><text x="526" y="98" class="h">Screen</text><text x="526" y="122" class="s">validate params, select from</text><text x="526" y="140" class="s">the store, derive the rest,</text><text x="526" y="158" class="s">render the UI kit</text><text x="526" y="186" class="s">L3, L7, L8</text>
+      <rect x="760" y="70" width="160" height="130" rx="12" class="box"/><text x="776" y="98" class="h">3D scene</text><text x="776" y="122" class="s">lazy, reads the</text><text x="776" y="140" class="s">progress ref every</text><text x="776" y="158" class="s">frame</text><text x="776" y="186" class="s">L9, L10</text>
+
+      <rect x="270" y="250" width="430" height="100" rx="12" class="box data"/><text x="286" y="278" class="h">Store</text><text x="286" y="302" class="s">bookings, motion · actions are the only writers ·</text><text x="286" y="320" class="s">rules from lib/time.ts and lib/data.ts</text><text x="286" y="340" class="s">L5, L6</text>
+
+      <path d="M210 100 H268" class="wire"/>
+      <path d="M450 100 H508" class="wire"/>
+      <path d="M700 135 H758" class="wire mute dash"/>
+      <path d="M580 200 V248" class="wire data"/><text x="590" y="230" class="s t-turf">select</text>
+      <path d="M640 248 V202" class="wire focus"/><text x="650" y="230" class="s t-bib">actions</text>
+      <path d="M268 330 H182" class="wire data"/><text x="225" y="348" text-anchor="middle" class="s">persist</text>
+      <path d="M182 304 H266" class="wire focus"/><text x="225" y="296" text-anchor="middle" class="s t-bib">sanitise</text>
+
+      <text x="40" y="170" class="s">1. UI = f(state)</text>
+      <text x="40" y="192" class="s">2. check input at the edges</text>
+      <text x="40" y="214" class="s">3. pay only for what is seen</text>
+    </svg>
+    </div>
+    <figcaption><b>Figure 11.4.</b> Topane on one board. If you can redraw this from memory and explain every arrow, you understand the architecture.</figcaption>
+  </figure>
+
+  <!-- ============================================================ 11.8 -->
+  <h2><span class="sec">11.8</span>Capstone exercise: add "Cancel booking"</h2>
+
+  <p>The best test of understanding an architecture is to extend it. Plan, on paper first, a feature that lets the organiser cancel an upcoming booking from the lineup screen. Answer each question by naming files and functions. Model answers are hidden below; try first.</p>
+
+  <ol>
+    <li>Which layer owns the rule "you can only cancel before kick-off", and what would the new function be called?</li>
+    <li>What happens to the store, and how do you keep it immutable?</li>
+    <li>Does anything need to change in <code>sanitizePersisted</code>?</li>
+    <li>What happens to pending invite timers in the simulator?</li>
+    <li>Where does the button go, what colour should it be, and how is it confirmed?</li>
+    <li>What should the user see if they open the old <code>#/lineup/…</code> link afterwards?</li>
+    <li>Which tests would you add?</li>
+  </ol>
+
+  <section class="recall" style="margin-top:28px" aria-label="Model answers">
+    <details><summary>Model answers</summary>
+      <div>
+        <ol>
+          <li>The store. Add a <code>cancelBooking(id)</code> action to <code>lib/store.ts</code> that checks <code>isUpcoming(booking)</code> and returns a <code>CreateResult</code>-style union with a reason on failure, following <code>createBooking</code>'s pattern.</li>
+          <li><code>set((s) =&gt; ({ bookings: s.bookings.filter((b) =&gt; b.id !== id) }))</code>. <code>filter</code> returns a new array, so every subscriber that selects <code>bookings</code> re-renders. Persist saves it automatically.</li>
+          <li>No. Removing data never creates an invalid shape. (If you instead kept a <code>cancelled</code> flag, you would add it to the type, to <code>sanitizeBooking</code> and to <code>isUpcoming</code>.)</li>
+          <li>The simulator's effect depends on <code>bookings</code>. When the booking disappears, the cleanup clears all timers and the new run finds no invited slots for it, so its timers are gone. No extra code is needed.</li>
+          <li>In <code>Lineup.tsx</code>, as a <em>secondary</em> or quiet button, not orange: bib is reserved for the primary action (Lecture 8). Confirm with the same inline <code>role="alertdialog"</code> pattern as Account's reset, then <code>announce('Booking cancelled')</code> and navigate to <code>/matches</code> with <code>replace: true</code>.</li>
+          <li><code>useBooking</code> returns <code>undefined</code>, so the page shows <code>NotFound</code>: "the booking was cleared from this device". It already handles this case.</li>
+          <li>Unit tests in <code>logic.test.ts</code>: cancelling an upcoming booking removes it; cancelling a past or unknown one fails with a reason. A component or end-to-end test would check that the confirmation step appears and that Matches no longer lists it.</li>
+        </ol>
+      </div></details>
+  </section>
+
+  <!-- ============================================================ recall -->
+  <section class="recall" aria-labelledby="recall-h">
+    <h2 id="recall-h"><span class="sec">Final review</span>Check your understanding</h2>
+
+    <details><summary>Topane has no server. Name two attacks that still apply, and the defence for each.</summary>
+      <div><p>Crafted links that inject markup through route parameters, stopped by validation and React's text rendering. Clickjacking by framing the page, stopped by <code>frame-ancestors 'none'</code> and <code>X-Frame-Options: DENY</code>. Also tampered saved data, stopped by <code>sanitizePersisted</code>.</p></div></details>
+
+    <details><summary>Why does the policy allow <code>'unsafe-inline'</code> for styles but not for scripts?</summary>
+      <div><p>Motion and GSAP animate by writing inline <code>style</code> attributes, so styles must be allowed. Inline scripts are never needed, and they are the main vehicle for XSS, so blocking them is free protection.</p></div></details>
+
+    <details><summary>What is the "boundary" in Figure 11.2, and what does it let the rest of the code assume?</summary>
+      <div><p>The set of places where outside data enters: URL parameters, query strings, navigation state, localStorage, typed text and the clipboard. Each is checked once there, so screens and actions can trust that bookings, pitches, players and dates are valid.</p></div></details>
+
+    <details><summary>Why are the tests deterministic, even though the rules depend on the current time?</summary>
+      <div><p>Functions like <code>slotState</code> and <code>isBookableDate</code> take <code>now</code> as a parameter with a default. The tests pass a fixed date, 29 October 2026 at 10:00, so results never depend on when the tests run.</p></div></details>
+
+    <details><summary>Name one kind of bug the current tests would not catch, and the kind of test that would.</summary>
+      <div><p>For example, the Pay button calling the wrong action, or a route rendering the wrong page. Unit tests of <code>lib/</code> never render screens. A component test (render <code>Review</code>, click Pay) or an end-to-end test (drive the built app through flow 1) would catch it.</p></div></details>
+  </section>
+
+  <nav class="next-prev" aria-label="Lecture navigation">
+    <a href="../10-the-3d-scene/index.html"><span class="dir">Previous lecture</span><span class="ttl">10. The 3D scene</span></a>
+    <a class="next" href="../index.html"><span class="dir">Back to</span><span class="ttl">Course contents</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+</body>
+</html>

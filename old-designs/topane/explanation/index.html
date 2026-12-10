@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Topane works · Architecture course</title>
+<meta name="description" content="An eleven-lecture course on the architecture of Topane, a five-a-side pitch booking app: build tooling, React, routing, state, the domain model, the task flows, styling, motion, the 3D scene, security, accessibility and testing.">
+<link rel="stylesheet" href="assets/course.css">
+<style>
+  .course-title { font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: .82; font-size: clamp(64px, 12vw, 148px); letter-spacing: -.005em; margin: 0; }
+  .course-title span { display: block; color: transparent; -webkit-text-stroke: 2px var(--chalk); }
+  .syllabus { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--line); max-width: none !important; }
+  .lecture .syllabus li { margin: 0; border-bottom: 1px solid var(--line); }
+  .syllabus a { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 6px 24px; align-items: center; padding: 20px 4px; text-decoration: none; }
+  .syllabus a:hover { color: var(--chalk); background: rgb(255 255 255 / .02); }
+  .syllabus a:hover .n { -webkit-text-stroke-color: var(--bib); }
+  .syllabus .n { font-stretch: 62%; font-weight: 900; font-size: 64px; line-height: .8; color: transparent; -webkit-text-stroke: 1.6px var(--chalk); grid-row: span 2; }
+  .syllabus .t { font-stretch: 70%; font-weight: 800; font-size: 28px; line-height: .95; text-transform: uppercase; }
+  .syllabus .d { color: var(--chalk-2); font-size: 15.5px; line-height: 1.5; max-width: 70ch; }
+  .syllabus .live { grid-row: span 2; align-self: center; white-space: nowrap; }
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 36px 0 0; max-width: none !important; }
+  .facts div { padding: 16px 18px 18px 0; }
+  .facts b { display: block; font-stretch: 66%; font-weight: 800; font-size: 40px; line-height: 1; }
+  .facts span { color: var(--mute); font-size: 14px; }
+  @media (max-width: 720px) {
+    .syllabus a { grid-template-columns: 64px minmax(0, 1fr); }
+    .syllabus .n { font-size: 48px; }
+    .syllabus .live { grid-column: 2; grid-row: auto; justify-self: start; }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f1efe6"/></marker>
+    <marker id="ar-mute" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7bf"/></marker>
+  </defs>
+</svg>
+
+<header class="course-bar">
+  <div class="inner">
+    <a class="wordmark" href="index.html">Topane<span>.</span></a>
+    <span class="where">Architecture course</span>
+    <nav aria-label="Course">
+      <a href="01-the-big-picture/index.html">Start with lecture 1</a>
+    </nav>
+  </div>
+</header>
+
+<main class="lecture">
+
+  <h1 class="course-title" style="max-width:none">How Topane<span>works</span></h1>
+
+  <p class="lede" style="margin-top:30px">Welcome. Over eleven lectures we take apart the app you built for your HCI project and look at how every part works and why it was designed that way: from the empty <code>&lt;div id="root"&gt;</code> the browser first receives, to the camera swooping over a floodlit pitch. Each lecture has diagrams, real excerpts from the code, a margin of asides, an exercise to try in the running app, and recall questions to test yourself before moving on.</p>
+
+  <div class="facts" aria-label="The codebase in numbers">
+    <div><b>6,100</b><span>lines in <code>src/</code></span></div>
+    <div><b>13</b><span>routes, 2 task flows</span></div>
+    <div><b>17</b><span>unit tests, all passing</span></div>
+    <div><b>0</b><span>network requests after load</span></div>
+  </div>
+
+  <h2>The course map</h2>
+
+  <p>This is the architecture you will learn, drawn as layers. Each layer is labelled with the lecture that explains it; click a layer to go there. The two vertical bands are concerns that touch every layer.</p>
+
+  <figure class="board wide">
+    <div class="scroller">
+    <svg class="fig" viewBox="0 0 960 520" role="img" aria-labelledby="mapt">
+      <title id="mapt">Course map. Seven layers from top to bottom: entry and shell (lectures 1 and 4), screens and task flows (lecture 7), components and styling (lectures 3 and 8), motion and the 3D scene (lectures 9 and 10), the store (lecture 5), domain rules (lecture 6), and the browser. On the left, build and tooling (lecture 2) spans every layer; on the right, quality (lecture 11) spans every layer.</title>
+
+      <a href="02-build-and-tooling/index.html">
+        <rect x="20" y="20" width="110" height="480" rx="14" class="box lib"/>
+        <text transform="translate(82 260) rotate(-90)" text-anchor="middle" class="c">Build and tooling · 2</text>
+      </a>
+      <a href="11-quality-security-access-tests/index.html">
+        <rect x="830" y="20" width="110" height="480" rx="14" class="box focus"/>
+        <text transform="translate(892 260) rotate(-90)" text-anchor="middle" class="c">Security, access, tests · 11</text>
+      </a>
+
+      <a href="04-routing-and-the-app-shell/index.html">
+        <rect x="150" y="20" width="660" height="56" rx="12" class="box"/>
+        <text x="170" y="54" class="h">Entry and shell</text>
+        <text x="350" y="54" class="s">index.html → main.tsx → router → AppShell</text>
+        <text x="790" y="54" text-anchor="end" class="c">1 · 4</text>
+      </a>
+      <a href="07-the-two-task-flows/index.html">
+        <rect x="150" y="88" width="660" height="56" rx="12" class="box focus"/>
+        <text x="170" y="122" class="h">Screens and task flows</text>
+        <text x="350" y="122" class="s">book a pitch · build a team · the other tabs</text>
+        <text x="790" y="122" text-anchor="end" class="c">7</text>
+      </a>
+      <a href="03-react-and-components/index.html">
+        <rect x="150" y="156" width="320" height="56" rx="12" class="box"/>
+        <text x="170" y="190" class="h">React components</text>
+        <text x="450" y="190" text-anchor="end" class="c">3</text>
+      </a>
+      <a href="08-styling-and-the-design-system/index.html">
+        <rect x="490" y="156" width="320" height="56" rx="12" class="box"/>
+        <text x="510" y="190" class="h">Styling and tokens</text>
+        <text x="790" y="190" text-anchor="end" class="c">8</text>
+      </a>
+      <a href="09-motion-and-scroll/index.html">
+        <rect x="150" y="224" width="320" height="56" rx="12" class="box"/>
+        <text x="170" y="258" class="h">Motion and scroll</text>
+        <text x="450" y="258" text-anchor="end" class="c">9</text>
+      </a>
+      <a href="10-the-3d-scene/index.html">
+        <rect x="490" y="224" width="320" height="56" rx="12" class="box"/>
+        <text x="510" y="258" class="h">The 3D scene</text>
+        <text x="790" y="258" text-anchor="end" class="c">10</text>
+      </a>
+      <a href="05-state-and-persistence/index.html">
+        <rect x="150" y="292" width="660" height="56" rx="12" class="box data"/>
+        <text x="170" y="326" class="h">Store and persistence</text>
+        <text x="350" y="326" class="s">bookings, actions, selectors, localStorage</text>
+        <text x="790" y="326" text-anchor="end" class="c">5</text>
+      </a>
+      <a href="06-the-domain-data-and-time/index.html">
+        <rect x="150" y="360" width="660" height="56" rx="12" class="box data"/>
+        <text x="170" y="394" class="h">Domain rules</text>
+        <text x="350" y="394" class="s">pitches, players, dates, slot availability</text>
+        <text x="790" y="394" text-anchor="end" class="c">6</text>
+      </a>
+      <a href="01-the-big-picture/index.html">
+        <rect x="150" y="428" width="660" height="72" rx="12" class="box plat"/>
+        <text x="170" y="462" class="h">The browser</text>
+        <text x="350" y="462" class="s">DOM · URL · localStorage · WebGL</text>
+        <text x="350" y="484" class="s">start here: lecture 1 maps the whole picture</text>
+        <text x="790" y="470" text-anchor="end" class="c">1</text>
+      </a>
+    </svg>
+    </div>
+    <figcaption><b>The course map.</b> Upper layers depend on lower ones, never the reverse. Orange marks where the two task flows live, and where most of your reading time will go.</figcaption>
+  </figure>
+
+  <h2>The lectures</h2>
+  <p>Read them in order the first time; each one builds on the last. Six include a working model you can operate in the page, marked below.</p>
+
+  <ol class="syllabus">
+    <li><a href="01-the-big-picture/index.html">
+      <span class="n" aria-hidden="true">01</span>
+      <span class="t">The big picture</span>
+      <span class="live"></span>
+      <span class="d">What a client-only single-page app is, the stack with one job per library, the seven layers, the folder map, and the seven steps of a page load.</span></a></li>
+    <li><a href="02-build-and-tooling/index.html">
+      <span class="n" aria-hidden="true">02</span>
+      <span class="t">Build and tooling</span>
+      <span class="live"></span>
+      <span class="d">Why a build step exists, Vite's on-request dev server and hot reload, the production pipeline, code splitting, the two build modes, strict TypeScript and deployment.</span></a></li>
+    <li><a href="03-react-and-components/index.html">
+      <span class="n" aria-hidden="true">03</span>
+      <span class="t">React and components</span>
+      <span class="live"></span>
+      <span class="d">UI as a function of state, JSX, props and lifting state up, the render cycle, effects and cleanup, refs, custom hooks, the rules of hooks and the shared UI kit.</span></a></li>
+    <li><a href="04-routing-and-the-app-shell/index.html">
+      <span class="n" aria-hidden="true">04</span>
+      <span class="t">Routing and the app shell</span>
+      <span class="live pill ok">Live: URL matcher</span>
+      <span class="d">Hash routing and why, the nested route table, validating every parameter, filters in the query string, navigation, and everything the shell does around each screen.</span></a></li>
+    <li><a href="05-state-and-persistence/index.html">
+      <span class="n" aria-hidden="true">05</span>
+      <span class="t">State and persistence</span>
+      <span class="live pill ok">Live: lineup simulator</span>
+      <span class="d">Four homes for state, the Zustand store, selectors and immutability, the lineup state machine, the invite simulator, and treating saved data as untrusted.</span></a></li>
+    <li><a href="06-the-domain-data-and-time/index.html">
+      <span class="n" aria-hidden="true">06</span>
+      <span class="t">The domain: data and time</span>
+      <span class="live pill ok">Live: availability grid</span>
+      <span class="d">The data model, types as rules, date keys and strict parsing, how slot availability is decided, deterministic fake data with a hash, and booking ids.</span></a></li>
+    <li><a href="07-the-two-task-flows/index.html">
+      <span class="n" aria-hidden="true">07</span>
+      <span class="t">The two task flows</span>
+      <span class="live"></span>
+      <span class="d">Both flows end to end as swimlane diagrams, the pay button's three guards, invites and the spectator view, and why any screen can be the first screen.</span></a></li>
+    <li><a href="08-styling-and-the-design-system/index.html">
+      <span class="n" aria-hidden="true">08</span>
+      <span class="t">Styling and the design system</span>
+      <span class="live pill ok">Live: font axes</span>
+      <span class="d">Utility-first CSS, design tokens, the floodlit-night concept and colour semantics, one variable font, cascade layers, responsive rules and drawing without images.</span></a></li>
+    <li><a href="09-motion-and-scroll/index.html">
+      <span class="n" aria-hidden="true">09</span>
+      <span class="t">Motion and scroll</span>
+      <span class="live pill ok">Live: scroll model</span>
+      <span class="d">Why three animation libraries, Motion's state-driven animation, GSAP and SplitText, ScrollTrigger as the bridge to 3D, Lenis on one clock, and reduced motion everywhere.</span></a></li>
+    <li><a href="10-the-3d-scene/index.html">
+      <span class="n" aria-hidden="true">10</span>
+      <span class="t">The 3D scene</span>
+      <span class="live pill ok">Live: camera rig</span>
+      <span class="d">WebGL and scene graphs, React Three Fiber, hosting a scene in a page, generated textures and players, draw calls, the camera maths, lighting and the performance budget.</span></a></li>
+    <li><a href="11-quality-security-access-tests/index.html">
+      <span class="n" aria-hidden="true">11</span>
+      <span class="t">Quality: security, access, tests</span>
+      <span class="live"></span>
+      <span class="d">A threat model with no server, the security policy line by line, the input boundary, accessibility mapped to WCAG, the tests and their gaps, and a capstone exercise.</span></a></li>
+  </ol>
+
+  <h2>How to read this course</h2>
+
+  <h3>What you need first</h3>
+  <p>Comfort with HTML, CSS and basic JavaScript (functions, objects, arrays, arrow functions). No React, TypeScript or 3D experience is assumed; each is introduced when it is first needed.</p>
+
+  <h3>How each lecture is built</h3>
+  <ul>
+    <li><strong>Sections</strong> numbered within the lecture, each moving from the general idea to the specific code.</li>
+    <li><strong>Code excerpts</strong> headed with the file and line numbers, so you can open the real thing. Highlighted parts are what the paragraph is about.</li>
+    <li><strong>Margin notes</strong> beside the text on wide screens: asides, history and caveats you can skip on a first read.</li>
+    <li><strong>Key idea</strong> boxes, in orange: the one thing to remember from a section.</li>
+    <li><strong>Common trap</strong> boxes, in amber: the mistake most people make here.</li>
+    <li><strong>Try it yourself</strong> boxes, in green: something to do in the running app or the code.</li>
+    <li><strong>Check your understanding</strong> at the end: answer before you open each one. Retrieval, not rereading, is what makes it stick.</li>
+  </ul>
+
+  <h3>Reading the diagrams</h3>
+  <p>Every diagram is drawn like a coach's tactics board, and the colours mean the same thing everywhere:</p>
+  <ul class="legend" aria-label="Colour key used in every diagram" style="margin-top:6px">
+    <li><span class="swatch sw-chalk"></span>Code in this repository</li>
+    <li><span class="swatch sw-sky"></span>Browser and platform</li>
+    <li><span class="swatch sw-turf"></span>State and data</li>
+    <li><span class="swatch sw-amber"></span>Third-party library</li>
+    <li><span class="swatch sw-bib"></span>What this figure is about</li>
+    <li><span class="swatch sw-ghost"></span>Outside the app, or optional</li>
+  </ul>
+
+  <h3 style="margin-top:36px">Opening the files</h3>
+  <p>Double-click <code>explanation/index.html</code> to open the course in your browser. Or, with the dev server running (<code>npm run dev</code>), visit <code>http://localhost:5173/explanation/</code>, which is handy for keeping the app and the lecture in neighbouring tabs. The course uses the app's own Archivo font, copied into <code>explanation/assets/</code>, and needs no internet connection.</p>
+
+  <nav class="next-prev" aria-label="Start">
+    <a class="next" href="01-the-big-picture/index.html"><span class="dir">Begin</span><span class="ttl">1. The big picture</span></a>
+  </nav>
+</main>
+
+<footer class="site-foot"><div class="inner">Topane architecture course. Written against the code in <code>src/</code> as it stands today; file and line references point there.</div></footer>
+</body>
+</html>

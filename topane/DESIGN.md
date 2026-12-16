@@ -57,7 +57,7 @@ Left out on purpose, for the report's "two features left out": player accounts a
 | Contrast 4.5:1 text, 3:1 UI (Lecture 9) | All 34 pairs pass in both modes; the lowest is 3.81:1 for borders on panels. Rerun with `npm run contrast` |
 | Text 14 px or larger, line height 1.5 (Lecture 9) | Enforced by tokens; even the map attribution is 14 px |
 | Targets 44×44 or larger (Lecture 6, Lecture 9) | Buttons are 48 px, icon buttons and chips 44 px, map zoom controls 44 px, slots 56 px |
-| Map criterion | Home: interactive Leaflet map with pan, zoom, selectable pins (mouse, touch, Tab and Enter), a preview card, and a list and map side by side on desktop. Pitch: gallery with swipe, arrows and keys, "2 of 4" counter and photo credit; address, rating, opening hours and Get directions |
+| Map criterion | Home: interactive Leaflet map with pan, zoom, selectable pins (mouse, touch, Tab and Enter), a preview card, and a list and map side by side on tablets. On computers the app is shown inside a phone frame (see design-ideas.md, section 8). Pitch: gallery with swipe, arrows and keys, "2 of 4" counter and photo credit; address, rating, opening hours and Get directions |
 | Reduced motion (Lab 6, design note) | Global CSS rule, plus a separate non-animated path in the confirm button |
 | Feels alive (Lab 7) | The checkered roll; the tick pop; live reply simulation with a toast when a player joins |
 

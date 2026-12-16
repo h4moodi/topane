@@ -12,6 +12,7 @@ import FillSpot from './pages/FillSpot'
 import Spectator from './pages/Spectator'
 import Account from './pages/Account'
 import NotFound from './pages/NotFound'
+import { PhoneFrameSync } from './components/PhoneFrame'
 
 /**
  * Four tabs: Home, Map, Lineup, Account.
@@ -26,6 +27,7 @@ export default function App() {
         <ToastProvider>
           <StoreProvider>
             <BrowserRouter>
+              <PhoneFrameSync />
               <SkipLink />
               <Routes>
                 <Route path="/" element={<Home />} />

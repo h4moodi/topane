@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "topane", "run", "dev", "--", "--port", "5173", "--strictPort"],
       "port": 5173
+    },
+    {
+      "name": "topane-built",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "topane", "run", "preview", "--", "--port", "4175", "--strictPort"],
+      "port": 4175
     }
   ]
 }

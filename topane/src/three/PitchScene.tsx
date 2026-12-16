@@ -250,26 +250,10 @@ const NAV_CLEARANCE = { landscape: 80, portrait: 24 };
 /** The camera counts as settled once it is this close to where the scroll position puts it. */
 const SETTLED = 0.0005;
 
-const UP = new Vector3(0, 1, 0);
-const PHI = (1 + Math.sqrt(5)) / 2;
-/** The twelve vertices of an icosahedron: where a football's black panels sit. */
-const PANEL_DIRS: readonly Vector3[] = (
-  [
-    [0, 1, PHI],
-    [0, -1, PHI],
-    [0, 1, -PHI],
-    [0, -1, -PHI],
-    [1, PHI, 0],
-    [-1, PHI, 0],
-    [1, -PHI, 0],
-    [-1, -PHI, 0],
-    [PHI, 0, 1],
-    [-PHI, 0, 1],
-    [PHI, 0, -1],
-    [-PHI, 0, -1],
-  ] as const
-).map(([x, y, z]) => new Vector3(x, y, z).normalize());
-const PANEL_ROTATIONS: readonly Quaternion[] = PANEL_DIRS.map((dir) => new Quaternion().setFromUnitVectors(UP, dir));
+/** The ball is the logo's ball: eight checkered sections, lime and navy, so a roll flashes the
+ *  same checker as the logo and the confirm button. */
+const BALL_LIME = '#B5F23D';
+const BALL_NAVY = '#131926';
 
 // --- Assets, built once per session ------------------------------------------------
 
@@ -296,7 +280,8 @@ interface SceneAssets {
   seats: Seat[];
   tuft: BufferGeometry;
   tuftPlacements: Matrix4[];
-  ballCap: BufferGeometry;
+  /** The eight sections of the ball: the first four lime, the last four navy. */
+  ballOctants: BufferGeometry[];
 }
 
 /**
@@ -357,8 +342,14 @@ function* buildSceneAssets(): Job<SceneAssets> {
   const tuftPlacements = scatterTufts(TIER.tufts, TUFT_AREA);
   yield;
 
-  // One pentagonal cap of the ball, reused twelve times.
-  const ballCap = new SphereGeometry(BALL_R * 1.028, 5, 3, 0, Math.PI * 2, 0, 0.345);
+  // The ball in eight sections: four quarters round, top half and bottom half. Neighbours
+  // alternate, so it reads as a checker from any side.
+  const octant = (q: number, lower: number) =>
+    new SphereGeometry(BALL_R, 10, 7, (q * Math.PI) / 2, Math.PI / 2, (lower * Math.PI) / 2, Math.PI / 2);
+  const ballOctants = [
+    ...[0, 1, 2, 3].map((q) => octant(q, q % 2)),
+    ...[0, 1, 2, 3].map((q) => octant(q, 1 - (q % 2))),
+  ];
 
   return {
     pitch,
@@ -377,7 +368,7 @@ function* buildSceneAssets(): Job<SceneAssets> {
     seats,
     tuft,
     tuftPlacements,
-    ballCap,
+    ballOctants,
   };
 }
 
@@ -448,16 +439,16 @@ function Lighting() {
 
 // --- Ball and players ----------------------------------------------------------
 
-function Ball({ groupRef, cap }: { groupRef: RefObject<Group | null>; cap: BufferGeometry }) {
+function Ball({ groupRef, octants }: { groupRef: RefObject<Group | null>; octants: BufferGeometry[] }) {
   return (
     <group ref={groupRef} position={[0, BALL_R, 0]}>
-      <mesh castShadow>
-        <sphereGeometry args={[BALL_R, 40, 28]} />
-        <meshStandardMaterial color="#f7f5ef" roughness={0.38} />
-      </mesh>
-      {PANEL_ROTATIONS.map((q, i) => (
-        <mesh key={i} geometry={cap} quaternion={q}>
-          <meshStandardMaterial color="#131926" roughness={0.45} />
+      {octants.map((g, i) => (
+        <mesh key={i} geometry={g} castShadow>
+          {i < 4 ? (
+            <meshStandardMaterial color={BALL_LIME} emissive={BALL_LIME} emissiveIntensity={0.18} roughness={0.4} />
+          ) : (
+            <meshStandardMaterial color={BALL_NAVY} roughness={0.45} />
+          )}
         </mesh>
       ))}
     </group>
@@ -939,7 +930,7 @@ function Rig({
       <Goals nets={assets.nets} />
       <Floodlights halo={assets.halo} />
       <Players assets={assets} />
-      <Ball groupRef={ball} cap={assets.ballCap} />
+      <Ball groupRef={ball} octants={assets.ballOctants} />
     </>
   );
 }

@@ -104,7 +104,12 @@ export default function Home() {
               </Link>
             )}
 
-            <div>
+            <div className="relative isolate">
+              {/* A soft dark fade behind the words only, so the pitch lines never run through them. */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute -inset-x-6 -inset-y-3 -z-10 rounded-[3rem] bg-base/80 blur-2xl"
+              />
               <Title>{t('home.title')}</Title>
               <p className="mt-2 max-w-[44ch]">{t('hero.sub')}</p>
               <p className="mt-2 flex items-center gap-1.5 text-small text-muted">

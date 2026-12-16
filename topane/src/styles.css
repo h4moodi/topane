@@ -1,283 +1,302 @@
-/* Wireframe styles with palette colours only. Layout is unchanged.
-   Dark is the default (Floodlit Night). Light follows the system setting (Floodlit Day).
-   Colours come from notes/palette.md. */
+@import "tailwindcss";
 
-:root {
+/* ------------------------------------------------------------------
+   Floodlit tokens (source: ideas/design-ideas.md)
+   Night is the default; Day is set with data-theme="light" on <html>.
+   ------------------------------------------------------------------ */
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
-  /* Floodlit Night */
-  --paper: #0B1220;   /* screen background */
-  --fill: #131D31;    /* cards and filled boxes */
-  --ink: #F1EFE6;     /* text */
-  --mute: #9AA6B8;    /* secondary text */
-  --line: #6B7896;    /* borders */
-  --action: #B5F23D;  /* the one main button (volt) */
+  --base: #0B1220;
+  --panel: #131D31;
+  --text: #F1EFE6;
+  --muted: #9AA6B8;
+  --border: #6B7896;
+  --action: #B5F23D;
   --on-action: #0B1220;
-  font-family: 'Noto Sans', 'Noto Sans Arabic', system-ui, sans-serif;
+  --success: #4ADE80;
+  --waiting: #FBBF24;
+  --error: #FF7A7A;
+  --kit: #2F6BDF;
+  --on-kit: #FFFFFF;
+
+  /* Derived, decorative only: never used for text or state. */
+  --divider: color-mix(in srgb, var(--border) 38%, transparent);
+  --skeleton: color-mix(in srgb, var(--border) 26%, var(--panel));
+  --turf: color-mix(in srgb, var(--success) 14%, var(--panel));
+  --chalk: color-mix(in srgb, var(--text) 28%, transparent);
+  --veil: color-mix(in srgb, var(--base) 86%, transparent);
+  --shade: rgb(0 0 0 / 0.5);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --base: #F4F1EA;
+  --panel: #FFFFFF;
+  --text: #0B1220;
+  --muted: #4B5870;
+  --border: #6B7896;
+  --action: #4D7C0F;
+  --on-action: #FFFFFF;
+  --success: #166534; /* was #15803D: 4.45:1 on paper, just under AA. See ideas/design-ideas.md */
+  --waiting: #92400E;
+  --error: #B42318;
+  --kit: #2F6BDF;
+  --on-kit: #FFFFFF;
+  --turf: color-mix(in srgb, var(--success) 12%, var(--panel));
+  --chalk: color-mix(in srgb, var(--text) 22%, transparent);
+  --shade: rgb(11 18 32 / 0.18);
+}
+
+@theme inline {
+  /* Only the palette exists: Tailwind's default colours are switched off. */
+  --color-*: initial;
+  --color-base: var(--base);
+  --color-panel: var(--panel);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--border);
+  --color-divider: var(--divider);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --color-success: var(--success);
+  --color-waiting: var(--waiting);
+  --color-error: var(--error);
+  --color-kit: var(--kit);
+  --color-on-kit: var(--on-kit);
+  --color-turf: var(--turf);
+  --color-veil: var(--veil);
+  --color-skeleton: var(--skeleton);
+
+  --font-sans: "Noto Sans", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+
+  /* Type scale 28 / 20 / 16 / 14. Nothing smaller exists. */
+  --text-*: initial;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.25;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.4;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.5;
+
+  --radius-*: initial;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-raised: 0 10px 30px -14px var(--shade);
+  --shadow-overlay: 0 24px 60px -20px var(--shade);
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html {
+    background: var(--base);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-size: 1rem;
+    line-height: 1.5;
+    min-height: 100dvh;
+  }
+  /* Arabic script (Arabic and Sorani): Noto Sans Arabic leads, so its digits and
+     punctuation match the letters, and the taller line height (design-ideas.md). */
+  html:is(:lang(ar), :lang(ckb)) {
+    --font-sans: "Noto Sans Arabic", "Noto Sans", ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
+  }
+  :lang(ar), :lang(ckb) {
+    line-height: 1.7;
+  }
+  :focus-visible {
+    outline: 3px solid var(--action);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--action);
+    color: var(--on-action);
+  }
+  button, [role="button"], a, summary, label {
+    touch-action: manipulation;
+  }
+}
+
+/* ---------- Skeletons ---------- */
+.skeleton {
+  background: var(--skeleton);
+  border-radius: var(--radius-sm);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-pulse {
+  50% { opacity: 0.55; }
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ---------- Checkered confirm button (idea 1) ---------- */
+.confirm-btn { isolation: isolate; }
+.confirm-checker {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: repeating-conic-gradient(var(--on-action) 0 25%, transparent 0 50%);
+  background-size: 22px 22px;
+  animation: checker-roll 1s var(--ease-out) forwards;
+  transition: opacity 200ms ease-out;
+}
+.confirm-ball {
+  position: absolute;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  margin-left: -17px;
+  border-radius: 9999px;
+  border: 2px solid var(--on-action);
+  background:
+    repeating-conic-gradient(var(--on-action) 0 25%, var(--action) 0 50%) 50% 50% / 14px 14px;
+  animation: ball-roll 1s var(--ease-out) forwards;
+}
+.confirm-btn[data-phase="done"] .confirm-checker,
+.confirm-btn[data-phase="done"] .confirm-ball { opacity: 0; }
+.confirm-done { animation: tick-pop 220ms var(--ease-out) both; }
+
+@keyframes checker-roll {
+  from { clip-path: inset(0 100% 0 0); background-position: -88px 0; }
+  to   { clip-path: inset(0 0 0 0); background-position: 0 0; }
+}
+@keyframes ball-roll {
+  from { left: 0%; transform: rotate(0deg); }
+  to   { left: 100%; transform: rotate(540deg); }
+}
+/* Right-to-left languages: the ball rolls the way the text reads. */
+[dir="rtl"] .confirm-checker { animation-name: checker-roll-rtl; }
+[dir="rtl"] .confirm-ball { animation-name: ball-roll-rtl; }
+@keyframes checker-roll-rtl {
+  from { clip-path: inset(0 0 0 100%); background-position: 88px 0; }
+  to   { clip-path: inset(0 0 0 0); background-position: 0 0; }
+}
+@keyframes ball-roll-rtl {
+  from { left: 100%; transform: rotate(0deg); }
+  to   { left: 0%; transform: rotate(-540deg); }
+}
+@keyframes tick-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+/* ---------- Toasts and small motion ---------- */
+.toast-in { animation: toast-in 220ms var(--ease-out) both; }
+@keyframes toast-in {
+  from { transform: translateY(-8px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+.spin { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Mown stripes on the lineup pitch, so it reads as grass like the 3D pitch on Home.
+   Faint on purpose: labels on the pitch sit on their own veil and keep their contrast. */
+.turf-stripes {
+  background-image: repeating-linear-gradient(to bottom, var(--stripe) 0 10%, transparent 10% 20%);
+}
+:root, [data-theme="dark"] { --stripe: rgb(255 255 255 / 0.035); }
+[data-theme="light"] { --stripe: rgb(22 101 52 / 0.06); }
+
+/* ---------- Map pins (Leaflet) ---------- */
+.pin-wrap { background: none; border: 0; }
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, calc(-100% - 6px));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: var(--panel);
+  color: var(--text);
+  border: 2px solid var(--border);
+  font: 600 14px/1 var(--font-sans);
+  white-space: nowrap;
+  box-shadow: var(--shadow-raised);
+  transition: transform 150ms var(--ease-out), background-color 150ms;
+}
+.pin::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border-right: 2px solid var(--border);
+  border-bottom: 2px solid var(--border);
+  transform: translateX(-50%) rotate(45deg);
+}
+.pin.is-full { color: var(--muted); border-style: dashed; }
+/* Several pitches close together: a stacked pin with a count. Tapping it zooms in. */
+.pin.is-group {
+  box-shadow: 4px -4px 0 -2px var(--panel), 4px -4px 0 0 var(--border), var(--shadow-raised);
+}
+.pin.is-selected {
+  background: var(--text);
+  color: var(--base);
+  border-color: var(--text);
+  transform: translate(-50%, calc(-100% - 6px)) scale(1.08);
+}
+.pin.is-selected::after { border-color: var(--text); }
+.leaflet-marker-icon:focus-visible { outline: none; }
+.leaflet-marker-icon:focus-visible .pin { outline: 3px solid var(--action); outline-offset: 2px; }
+
+/* Night mode: darken the OpenStreetMap tiles to match Floodlit Night. */
+[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6);
+}
+
+/* Leaflet chrome in the Floodlit style */
+.leaflet-container {
+  background: var(--panel);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+.leaflet-bar { border: 2px solid var(--border) !important; border-radius: var(--radius-sm) !important; overflow: hidden; }
+.leaflet-bar a {
+  width: 44px !important;
+  height: 44px !important;
+  line-height: 44px !important;
+  font-size: 20px !important;
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  border-bottom-color: var(--divider) !important;
+}
+.leaflet-bar a:hover { background: var(--base) !important; }
+.leaflet-control-attribution {
   font-size: 14px;
   line-height: 1.5;
-  color: var(--ink);
-  background: var(--paper);
+  background: var(--veil) !important;
+  color: var(--muted) !important;
+  padding: 2px 8px !important;
 }
+.leaflet-control-attribution a { color: var(--text) !important; }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    /* Floodlit Day */
-    --paper: #F4F1EA;
-    --fill: #FFFFFF;
-    --ink: #0B1220;
-    --mute: #4B5870;
-    --line: #6B7896;
-    --action: #4D7C0F;
-    --on-action: #FFFFFF;
+/* ---------- Respect reduced motion everywhere ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-}
-
-a {
-  color: inherit;
-}
-
-.app {
-  min-height: 100dvh;
-  max-width: 420px;
-  margin: 0 auto;
-  background: var(--paper);
-  padding-bottom: 72px;
-  box-shadow: 0 0 0 1px var(--line);
-}
-
-.top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  min-height: 56px;
-}
-
-.top h1 {
-  font-size: 16px;
-  margin: 0;
-  font-weight: 600;
-}
-
-.wire {
-  padding: 12px 16px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.wire h2 {
-  font-size: 15px;
-  margin: 4px 0 0;
-  font-weight: 600;
-}
-
-.note {
-  color: var(--mute);
-  font-size: 12px;
-  margin: 0;
-}
-
-.box {
-  border: 1px solid var(--line);
-  background: var(--fill);
-  border-radius: 4px;
-  padding: 10px;
-  min-height: 44px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--mute);
-  font-size: 12px;
-}
-
-.box.tall {
-  min-height: 120px;
-}
-
-.box.wide-block {
-  min-height: 200px;
-}
-
-.box.dashed {
-  border-style: dashed;
-  background: var(--paper);
-}
-
-.lines {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.bar {
-  height: 8px;
-  background: var(--line);
-  border-radius: 2px;
-}
-
-.bar.short {
-  width: 40%;
-}
-
-.bar.mid {
-  width: 65%;
-}
-
-.row {
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-}
-
-.row > * {
-  flex: 1;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 8px;
-}
-
-.grid.cols-2 {
-  grid-template-columns: 1fr 1fr;
-}
-
-.grid.cols-3 {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--ink);
-  border-radius: 4px;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.btn.primary {
-  background: var(--action);
-  border-color: var(--action);
-  color: var(--on-action);
-  font-weight: 600;
-}
-
-.btn.block {
-  width: 100%;
-}
-
-.btn.small {
-  min-height: 44px;
-  padding: 6px 10px;
-  font-size: 13px;
-}
-
-.field {
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  min-height: 44px;
-  padding: 10px;
-  color: var(--mute);
-  font-size: 13px;
-  background: var(--paper);
-}
-
-.chip {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 6px 12px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  color: var(--mute);
-  font-size: 13px;
-  background: var(--paper);
-}
-
-.slot {
-  border: 1px dashed var(--line);
-  border-radius: 4px;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--mute);
-  font-size: 12px;
-  background: var(--paper);
-}
-
-.slot.taken {
-  background: var(--fill);
-  border-style: solid;
-}
-
-.tabs {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 0;
-  width: 100%;
-  max-width: 420px;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  background: var(--paper);
-  border-top: 1px solid var(--line);
-  z-index: 10;
-}
-
-.tabs a {
-  min-height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  text-decoration: none;
-  color: var(--mute);
-}
-
-.tabs a[aria-current='page'] {
-  color: var(--ink);
-  font-weight: 700;
-  border-top: 3px solid var(--ink);
-}
-
-.crumb {
-  font-size: 12px;
-  color: var(--mute);
-  text-decoration: none;
-}
-
-.fallback {
-  padding: 24px 16px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .btn {
-    transition: background 120ms ease;
-  }
-}
-
-:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}

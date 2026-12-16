@@ -1,4 +1,5 @@
 node_modules
 dist
-dist-single
+.env
+.env.local
 *.log

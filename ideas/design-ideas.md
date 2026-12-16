@@ -83,7 +83,7 @@ never switch these.
 
 ## 5. Real pitches and the delivery-app layout (2026-12-16)
 
-- **Real Erbil pitches:** 21 five-a-side pitches found on Google Maps (16 Dec 2026), with their real names, map positions, ratings, review counts and 1 to 3 photos each. Big stadiums, academies, gyms and closed places were left out. Photos were kept only if they show the pitch: no close-up faces, team photos or logos.
+- **Real Erbil pitches:** 21 five-a-side pitches found on Google Maps (16 Dec 2026), with their real names, map positions, ratings, review counts and 1 to 3 photos each. Big stadiums, academies, gyms and closed places were left out. Photos were kept only if they show the pitch: no close-up faces, team photos or logos. (Cut to 9 pitches later the same day: see section 11.)
 - **Invented on purpose:** price per hour (random, 20,000 to 35,000 IQD), opening hours, surface, amenities and how busy each pitch is. The footer on Home says prices and free times are simulated.
 - **Photo credit:** every photo is credited "Photo from Google Maps" with a link to the place. The photos belong to Google Maps contributors, so they are used for this coursework only.
 - **Layout like Talabat or Lezzoo:** Home is a store-list home screen. A round search bar, the day strip, a sideways row of "Top rated in Erbil" (hidden while searching), then "All pitches" as big photo cards with sort chips (Nearest, Lowest price, Top rated). One column on phones, two on tablets, three on desktop. Each card shows the photo, a "Next free" or "Fully booked" label on it (icon and words), the name and rating, area and distance, and the price per hour.
@@ -144,3 +144,20 @@ The user felt the design was flat without knowing why. A design critique of ever
 - **Map:** Leaflet measured its box once, so when the box changed size after loading (the phone frame settling, a rotation, a narrower window) part of the map stayed blank and price pins hung off the edges. The map now measures again whenever its box changes and fits all the pitches again, unless the person has already moved or zoomed it.
 - **Checked:** `npm run contrast` now also covers text and muted text on the raised fill, the disabled button label, the kit bars and the success tint. Every pair passes AA in both modes. The Home stadium was not changed: it fills the first screen as designed.
 
+## 11. Only pitches with a clear photo (2026-12-16)
+
+- **Why:** the user felt the scraped photos made the app look bad. Many showed the pitch badly: dark or blurred night shots, tilted phones, views through a chain fence, or a person, bicycle, motorbikes, banner or building filling the frame. Home and the pitch page lead with the photo, so a weak photo makes the whole card look weak (aesthetic and minimalist design, Nielsen 8).
+- **Rule:** a photo stays only if the pitch is the subject, lit, level and seen clearly. A pitch with no photo like that is removed.
+- **Result:** 9 of the 21 pitches remain, with 11 photos: 16 Ab, Aso, Dolarawa, Dream City, Farmanbaran, Handasa (2), Khukurk (2), Paytaxt and Qallay Nwe (one photo each, apart from Handasa and Khukurk). Removed: Akkad Ankawa, Ashti, Badawa Football Pitch, Badawa Stadium, Dostan, East Stadium, Football Yard, Hanasty, Hasarok, Leo Academy, Shamayl and Tablo Sky Play. The removed photos are still in the git history.
+- **Trade-off:** fewer pitches on the map and the list, but every card now shows a real pitch. Nine is still enough to search, sort and compare.
+
+
+## 9. Figma file brought in line with the app and the report brief (2026-12-16)
+
+- **Seven pages, in the brief's order:** 01 Brief, 02 Wireframes, 03 Flows, 04 States, 05 Brand, 06 Components, 07 Final. A last page, "Kit (component masters)", holds the main components. The old "05 Flow map" frame moved onto 03 Flows.
+- **Styles switched to Floodlit and Noto Sans.** The old dark green and Inter styles were renamed and re-coloured in place (for example Brand/Primary became Night/Action, lime), so every screen that used them changed with them. Text styles now follow 28 / 20 / 16 / 14 px, weights 400 and 600, line height 1.5. Day colours were added as styles too.
+- **Label on lime is dark** (Night/On action, #0B1220), 14.03:1. The selected day and time are inverted (light on dark), like the app, so lime stays the one action colour.
+- **New boards:** Brief (user, problem, two user stories, scope), States (loading, success, error, empty, each with why), Brand (logo, colour styles with hex and contrast, type styles, rules), Key screen alternatives (Lab 6 "button on every card" against the final "tap the card"), and low fidelity next to final for Find a pitch and Set up the lineup.
+- **New components:** Topane/Input (Default, Focused, Error, Disabled) and Topane/Pitch card (Default, Pressed, Selected, Disabled).
+- **The grey wireframes on 02 were made on 16 Dec** from the final screens, with colour and photos taken out. The real first draft (M1 task flows) is kept on the same page. Say this honestly in the report.
+- **Still different from the app:** the Figma screens keep five tabs (Home, Matches, Map, Players, Account), the Welcome screen, the wallet and the drawn pitch pictures. The app has four tabs, real pitch photos and four languages. Explain this in Section 7.

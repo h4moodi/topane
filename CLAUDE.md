@@ -35,4 +35,4 @@ Run from `topane/`:
 - `npm run build`: type check, then static build to `dist/`
 - `npm run contrast`: checks every colour pair in both modes against WCAG AA
 
-Google Places key: `topane/.env` (copy `.env.example`), `GOOGLE_PLACES_API_KEY=`. No key means the 21 real Erbil pitches saved from Google Maps in `topane/src/data/places/erbil.ts` (photos in `topane/public/pitches/`).
+Google Places key: `topane/.env` (copy `.env.example`), `GOOGLE_PLACES_API_KEY=`. No key means the 9 real Erbil pitches saved from Google Maps in `topane/src/data/places/erbil.ts` (photos in `topane/public/pitches/`).

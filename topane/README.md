@@ -18,7 +18,7 @@ Open http://localhost:5173. `npm run build` makes the static site in `dist/`.
 2. Paste the key after `GOOGLE_PLACES_API_KEY=`. (`GOOGLE_MAPS_API_KEY` also works if the first one is empty.)
 3. Restart `npm run dev`.
 
-With no key, the app uses 21 real Erbil pitches saved from Google Maps (`src/data/places/erbil.ts`, photos in `public/pitches/`) and says on screen that prices and free times are simulated.
+With no key, the app uses 9 real Erbil pitches saved from Google Maps (`src/data/places/erbil.ts`, photos in `public/pitches/`) and says on screen that prices and free times are simulated.
 
 The key needs **Places API (New)** turned on in Google Cloud. A browser app cannot hide its key, so in Google Cloud, under Credentials, limit the key to:
 - your site's address (HTTP referrers, for example `http://localhost:5173/*` and your hosted URL);
@@ -34,7 +34,7 @@ All pitch data goes through `src/data/places/index.ts`. Screens never call Googl
 |---|---|
 | `src/data/places/index.ts` | Picks Google or the saved Erbil data, caches it, and adds a short delay to saved data so the loading state is real |
 | `src/data/places/google.ts` | Calls Places API (New) text search and place details, then maps the results to `Pitch` |
-| `src/data/places/erbil.ts` | 21 real Erbil pitches from Google Maps (16 Dec 2026): real names, positions, ratings and photos; invented prices (20,000 to 35,000 IQD), hours, surface and amenities |
+| `src/data/places/erbil.ts` | 9 real Erbil pitches from Google Maps (16 Dec 2026), kept for a clear photo: real names, positions, ratings and photos; invented prices (20,000 to 35,000 IQD), hours, surface and amenities |
 | `public/pitches/` | The pitch photos, resized to 960 px. Credited "Photo from Google Maps" with a link to each place. Third-party photos, used for this coursework only |
 | `src/data/slots.ts` | Simulated free and booked hours, seeded so every demo looks the same |
 | `src/data/players.ts` | Fictional players and the five lineup spots |

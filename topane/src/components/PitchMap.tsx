@@ -87,6 +87,8 @@ function useGroups(pitches: MapPitch[], selectedId: string | null) {
   const map = useMap()
   const [zoom, setZoom] = useState(() => map.getZoom())
   useMapEvents({ zoomend: () => setZoom(map.getZoom()) })
+  // The first fit can finish before this listener is attached, so read the zoom once more after mounting.
+  useEffect(() => setZoom(map.getZoom()), [map])
   return useMemo(() => {
     const groups: (Group & { x: number; y: number; n: number })[] = []
     for (const p of pitches) {

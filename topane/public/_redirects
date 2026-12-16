@@ -1,0 +1,2 @@
+# Netlify: send every address to the app, so links like /lineup or /pitch/1 load when opened directly.
+/*    /index.html   200

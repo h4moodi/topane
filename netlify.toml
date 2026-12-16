@@ -1,0 +1,9 @@
+# Netlify build settings. The app lives in topane/, not the repo root.
+[build]
+  base = "topane"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Vite 8 needs Node 20.19 or newer.
+  NODE_VERSION = "22"

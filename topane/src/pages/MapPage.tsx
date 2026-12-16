@@ -85,7 +85,7 @@ export default function MapPage() {
           <div className="relative">
             <PitchMap pitches={pins} selectedId={selectedId} onSelect={setSelectedId} className={mapHeight} />
             {selected ? (
-              <div className="absolute inset-x-3 bottom-3 z-[500] rounded-lg border-2 border-line bg-panel p-4 shadow-overlay md:end-3 md:start-auto md:w-96">
+              <div className="absolute inset-x-3 bottom-3 z-[500] rounded-lg bg-panel p-4 shadow-overlay md:end-3 md:start-auto md:w-96">
                 <Preview pin={selected} date={date} onClose={() => setSelectedId(null)} />
               </div>
             ) : (

@@ -59,7 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={t.id}
-              className="toast-in flex max-w-md items-center gap-3 rounded-md border border-line bg-panel px-4 py-3 text-body shadow-overlay"
+              className="toast-in flex max-w-md items-center gap-3 rounded-md bg-raised px-4 py-3 text-body shadow-overlay"
             >
               <Icon aria-hidden size={22} weight="fill" className={t.tone === 'success' ? 'shrink-0 text-success' : 'shrink-0 text-ink'} />
               <span>{t.text}</span>

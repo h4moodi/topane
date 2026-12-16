@@ -32,7 +32,7 @@ export default function Booked() {
   return (
     <Page title={t('booked.title')}>
       <div className="flex flex-col items-center pt-10 text-center">
-        <span className="flex size-20 items-center justify-center rounded-full border-2 border-success">
+        <span className="flex size-20 items-center justify-center rounded-full bg-success/15">
           <CheckCircleIcon aria-hidden size={48} weight="fill" className="confirm-done text-success" />
         </span>
         <Title className="mt-4">{t('booked.title')}</Title>
@@ -41,7 +41,7 @@ export default function Booked() {
         </p>
       </div>
 
-      <section aria-label={t('booked.details')} className="mt-8 rounded-lg border-2 border-divider bg-panel p-4">
+      <section aria-label={t('booked.details')} className="mt-8 rounded-lg bg-panel p-4 shadow-card">
         <dl className="divide-y divide-divider">
           {rows.map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4 py-2">

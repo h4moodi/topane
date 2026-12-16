@@ -27,6 +27,14 @@
   --chalk: color-mix(in srgb, var(--text) 28%, transparent);
   --veil: color-mix(in srgb, var(--base) 86%, transparent);
   --shade: rgb(0 0 0 / 0.5);
+
+  /* Surface levels (2026-12-16 polish): information sits flat, groups sit on --panel,
+     and things you press sit on --raised. Borders are kept for fields you type into. */
+  --raised: #1E2A44;
+  /* The main button before it can be used: a dim lime, so it still reads as the main step. */
+  --action-off: color-mix(in srgb, var(--action) 22%, var(--panel));
+  --on-action-off: color-mix(in srgb, var(--text) 75%, var(--action-off));
+  --card-shadow: none;
 }
 
 [data-theme="light"] {
@@ -46,6 +54,9 @@
   --turf: color-mix(in srgb, var(--success) 12%, var(--panel));
   --chalk: color-mix(in srgb, var(--text) 22%, transparent);
   --shade: rgb(11 18 32 / 0.18);
+  --raised: #EAE6DC;
+  /* White panels on paper need a soft edge once the outlines are gone. */
+  --card-shadow: 0 1px 2px rgb(11 18 32 / 0.06), 0 2px 10px -4px rgb(11 18 32 / 0.10);
 }
 
 @theme inline {
@@ -67,6 +78,9 @@
   --color-turf: var(--turf);
   --color-veil: var(--veil);
   --color-skeleton: var(--skeleton);
+  --color-raised: var(--raised);
+  --color-action-off: var(--action-off);
+  --color-on-action-off: var(--on-action-off);
 
   --font-sans: "Noto Sans", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
 
@@ -89,6 +103,7 @@
 
   --shadow-*: initial;
   --shadow-raised: 0 10px 30px -14px var(--shade);
+  --shadow-card: var(--card-shadow);
   --shadow-overlay: 0 24px 60px -20px var(--shade);
 
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);

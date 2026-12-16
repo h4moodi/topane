@@ -47,7 +47,7 @@ Left out on purpose, for the report's "two features left out": player accounts a
 | Success says what worked, the details and the next step (Lab 6) | Booking confirmed: ID, team, payment, total, place, then "Next, fill your team"; "Your five is complete" |
 | Error next to the field, with the rule, an example and the input kept (Lab 6, Lecture 5, Nielsen 9) | Team name (optional): over 30 characters shows "Keep the team name to 30 characters or fewer" next to the field, which turns red with an icon and keeps the text |
 | Empty says why and offers an action (Lab 6) | No search match (Clear search); fully booked day (See the next day); no booking (Find a pitch); no players (Show all players); dead link or 404 |
-| Button variants default, pressed, disabled (Lab 6) | `components/ui.tsx`. Disabled buttons have a dashed outline and muted text, always with a sentence saying why ("Pick a time to continue.") |
+| Button variants default, pressed, disabled (Lab 6) | `components/ui.tsx`. A disabled main button is a solid dim lime with faded text, so it still reads as the next step, always with a sentence saying why ("Pick a time to continue."). Secondary buttons are filled, with no outline |
 | Prevent errors (Nielsen 5) | Booked times can't be picked; Pay stays off until the form is valid; the review screen re-checks the slot |
 | User control and freedom (Nielsen 3) | Change time; Cancel invite; Remove from lineup with "Keep" as the easy option; Back everywhere |
 | Recognition over recall (Lecture 4, Nielsen 6) | Day strip and time grid, no typing; the summary card before paying; "Played with you" and "Plays defender" filters |

@@ -215,8 +215,8 @@ function LanguageMark() {
         aria-controls={listId}
         aria-label={t('lang.mark', { name: current.name })}
         onClick={() => setOpen((o) => !o)}
-        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 px-3 font-semibold transition-colors ${
-          open ? 'border-ink bg-panel' : 'border-line hover:border-ink'
+        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 font-semibold transition-colors ${
+          open ? 'bg-raised' : 'text-muted hover:bg-panel hover:text-ink'
         }`}
       >
         <GlobeSimpleIcon aria-hidden size={20} weight={open ? 'fill' : 'regular'} />
@@ -225,7 +225,7 @@ function LanguageMark() {
       {open && (
         <div
           id={listId}
-          className="toast-in absolute end-0 top-full mt-2 w-60 rounded-lg border-2 border-line bg-panel p-1.5 shadow-overlay"
+          className="toast-in absolute end-0 top-full mt-2 w-60 rounded-lg bg-panel p-1.5 shadow-overlay ring-1 ring-divider"
         >
           <p className="px-3 pb-1 pt-2 text-small text-muted">{t('lang.menu')}</p>
           <ul>

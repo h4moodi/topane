@@ -210,8 +210,8 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-4 text-small transition-colors ${
-        on ? 'border-ink bg-ink font-semibold text-base' : 'border-line hover:border-ink'
+      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-small transition-colors ${
+        on ? 'bg-ink font-semibold text-base' : 'bg-raised ring-1 ring-transparent hover:ring-line'
       }`}
     >
       {on && <CheckIcon aria-hidden size={16} weight="bold" />}
@@ -272,7 +272,7 @@ function PlayerRow({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <bdi className="font-semibold">{player.name}</bdi>
           {player.playedWithYou && (
-            <span aria-hidden className="inline-flex items-center gap-1 rounded-full bg-base px-2 text-small text-ink ring-1 ring-divider">
+            <span aria-hidden className="inline-flex items-center gap-1 rounded-full bg-raised px-2 text-small text-ink">
               <HandshakeIcon size={14} weight="fill" />
               {t('fill.played')}
             </span>

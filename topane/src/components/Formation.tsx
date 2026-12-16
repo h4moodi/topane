@@ -21,7 +21,7 @@ export function Formation({
 }) {
   const { t } = useI18n()
   return (
-    <div className="turf-stripes relative mx-auto aspect-[3/4] w-full max-w-md overflow-hidden rounded-lg border-2 border-divider bg-turf">
+    <div className="turf-stripes relative mx-auto aspect-[3/4] w-full max-w-md overflow-hidden rounded-lg bg-turf">
       <PitchLines />
       <ul aria-label={t('form.aria')} className="absolute inset-0">
         {SPOTS.map((s) => {

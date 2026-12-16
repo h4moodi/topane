@@ -86,9 +86,9 @@ export default function Home() {
             {upcoming && (
               <Link
                 to="/lineup"
-                className="mb-auto flex min-h-14 items-center gap-3 rounded-lg bg-panel px-4 py-3 shadow-raised ring-1 ring-divider hover:ring-line"
+                className="mb-auto flex min-h-14 items-center gap-3 rounded-lg bg-panel px-4 py-3 shadow-raised ring-1 ring-transparent hover:ring-line"
               >
-                <span aria-hidden className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-base">
+                <span aria-hidden className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-kit text-on-kit">
                   <UsersThreeIcon size={22} weight="fill" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -254,7 +254,7 @@ function SortChips({ value, onChange }: { value: Sort; onChange: (s: Sort) => vo
             aria-pressed={on}
             onClick={() => onChange(s.id)}
             className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-small font-semibold transition-colors duration-150 active:scale-[.97] ${
-              on ? 'bg-ink text-base' : 'bg-panel ring-1 ring-divider hover:ring-line'
+              on ? 'bg-ink text-base' : 'bg-raised ring-1 ring-transparent hover:ring-line'
             }`}
           >
             {on && <CheckIcon aria-hidden size={16} weight="bold" />}

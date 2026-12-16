@@ -7,9 +7,9 @@ import { useI18n } from '../i18n'
 
 /* ---------------- Buttons ----------------
    primary: lime, the one main action on a screen.
-   secondary: outlined. quiet: underlined text.
-   Pressed = darker and slightly smaller. Disabled = dashed outline and muted text,
-   always paired with a sentence saying why (Lab 6). */
+   secondary: a filled raised button, no outline. quiet: underlined text.
+   Pressed = darker and slightly smaller. Disabled main button = a solid dim lime with faded
+   text, so it still reads as the next step; always paired with a sentence saying why (Lab 6). */
 
 export type Variant = 'primary' | 'secondary' | 'quiet'
 
@@ -21,9 +21,9 @@ const base =
 const variants: Record<Variant, string> = {
   primary:
     'bg-action text-on-action hover:brightness-105 active:brightness-90 ' +
-    'disabled:border-2 disabled:border-dashed disabled:border-line disabled:bg-transparent disabled:text-muted disabled:brightness-100',
+    'disabled:bg-action-off disabled:text-on-action-off disabled:brightness-100',
   secondary:
-    'border-2 border-line text-ink hover:border-ink active:bg-panel disabled:border-dashed disabled:text-muted',
+    'bg-raised text-ink ring-1 ring-transparent hover:ring-line active:brightness-90 disabled:bg-transparent disabled:ring-divider disabled:text-muted',
   quiet:
     'min-h-11 px-2 text-ink underline decoration-line decoration-2 underline-offset-4 hover:decoration-ink',
 }
@@ -136,7 +136,7 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-lg border-2 border-dashed border-divider px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-lg bg-panel px-6 py-10 text-center shadow-card">
       <I aria-hidden size={36} weight="duotone" className="text-muted" />
       <h2 className="text-heading font-semibold">{title}</h2>
       {children && <p className="max-w-sm text-muted">{children}</p>}

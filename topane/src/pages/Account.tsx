@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CheckCircleIcon, CircleIcon, MoonIcon, SunIcon, UserCircleIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, CircleIcon, MoonIcon, SunIcon, UserIcon } from '@phosphor-icons/react'
 import { Page } from '../components/Layout'
 import { Title } from '../components/ui'
 import { useStore } from '../state/store'
@@ -21,8 +21,10 @@ export default function Account() {
         <Title>{t('acc.title')}</Title>
       </div>
 
-      <section className="mt-5 flex items-center gap-4 rounded-lg border-2 border-divider bg-panel p-4">
-        <UserCircleIcon aria-hidden size={56} weight="duotone" className="shrink-0" />
+      <section className="mt-5 flex items-center gap-4 rounded-lg bg-panel p-4 shadow-card">
+        <span aria-hidden className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-kit text-on-kit">
+          <UserIcon size={30} weight="fill" />
+        </span>
         <div className="min-w-0">
           <p className="text-heading font-semibold">{t('acc.guest')}</p>
           {booking && <p>{t('acc.captainOf', { team: booking.teamName || t('team.mine') })}</p>}
@@ -72,13 +74,13 @@ function Choice({ name, on, onPick, children }: { name: string; on: boolean; onP
   const Mark = on ? CheckCircleIcon : CircleIcon
   return (
     <label
-      className={`flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-md border-2 px-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action ${
-        on ? 'border-ink bg-panel font-semibold' : 'border-divider hover:border-line'
+      className={`flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-md px-4 transition-colors duration-150 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action ${
+        on ? 'bg-ink text-base font-semibold' : 'bg-raised ring-1 ring-transparent hover:ring-line'
       }`}
     >
       <input type="radio" name={name} checked={on} onChange={onPick} className="sr-only" />
       {children}
-      <Mark aria-hidden size={24} weight={on ? 'fill' : 'regular'} className={on ? 'shrink-0 text-ink' : 'shrink-0 text-muted'} />
+      <Mark aria-hidden size={24} weight={on ? 'fill' : 'regular'} className={on ? 'shrink-0' : 'shrink-0 text-muted'} />
     </label>
   )
 }

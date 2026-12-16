@@ -130,7 +130,7 @@ export default function Review() {
         <p className="mt-1 text-muted">{t('review.sub')}</p>
       </div>
 
-      <section aria-label={t('review.yourBooking')} className="mt-5 rounded-lg border-2 border-divider bg-panel p-4">
+      <section aria-label={t('review.yourBooking')} className="mt-5 rounded-lg bg-panel p-4 shadow-card">
         <div className="flex gap-4">
           {pitch.photos[0] && <img src={pitch.photos[0].src} alt="" className="size-20 shrink-0 rounded-md object-cover" />}
           <div className="min-w-0 flex-1">
@@ -182,17 +182,17 @@ export default function Review() {
             return (
               <label
                 key={p.id}
-                className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-md border-2 p-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action ${
-                  on ? 'border-ink bg-panel' : 'border-divider hover:border-line'
+                className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-md p-3 transition-colors duration-150 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action ${
+                  on ? 'bg-ink text-base' : 'bg-raised ring-1 ring-transparent hover:ring-line'
                 }`}
               >
                 <input type="radio" name="payment" value={p.id} checked={on} onChange={() => setPayment(p.id)} className="sr-only" />
                 <p.icon aria-hidden size={24} weight="duotone" className="shrink-0" />
                 <span className="flex-1">
                   <span className="block font-semibold">{t(p.title)}</span>
-                  <span className="block text-small text-muted">{t(p.body)}</span>
+                  <span className={`block text-small ${on ? '' : 'text-muted'}`}>{t(p.body)}</span>
                 </span>
-                <Mark aria-hidden size={24} weight={on ? 'fill' : 'regular'} className={on ? 'shrink-0 text-ink' : 'shrink-0 text-muted'} />
+                <Mark aria-hidden size={24} weight={on ? 'fill' : 'regular'} className={on ? 'shrink-0' : 'shrink-0 text-muted'} />
               </label>
             )
           })}

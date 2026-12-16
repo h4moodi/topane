@@ -59,7 +59,7 @@ export function Gallery({
   const current = photos[index]
   const altFor = (_p: Photo, i: number) => t('gal.googleAlt', { i: i + 1, name })
   const arrow =
-    'absolute top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-panel text-ink shadow-raised ring-1 ring-line transition-opacity disabled:opacity-0'
+    'absolute top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-panel text-ink shadow-raised transition-opacity disabled:opacity-0'
 
   return (
     <section aria-roledescription="carousel" aria-label={t('gal.aria', { name })} onKeyDown={onKey} className={bleed ? 'max-sm:-mx-4' : ''}>

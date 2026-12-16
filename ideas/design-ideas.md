@@ -128,3 +128,19 @@ A heuristic review of every screen of both tasks at phone size, done with Claude
 - **Files for the report and slides:** `brand/` holds SVG and PNG versions: all lime on navy (the Gemini direction), the app's dark header version, the light version, lime on a transparent background, and the app icon. `brand/make_logo.py` rebuilds them from the font.
 - **The stadium ball:** the ball in the Home 3D stadium is now the logo's ball, eight checkered lime and navy sections, so the brand shows on Home and a roll flashes the checker.
 - **Home headline:** a soft dark fade now sits behind "Find a pitch in Erbil" and its subtitle, so the halfway line and centre circle never run through the words (legibility, Nielsen 8, aesthetic and minimalist design).
+
+## 10. Polish pass: surface levels (2026-12-16)
+
+The user felt the design was flat without knowing why. A design critique of every screen at phone size found the main cause: almost everything (cards, pills, chips, time slots, secondary buttons, the language button) was the same navy rounded box with the same thin grey outline. When every element has the same weight, nothing stands out, and screens read like a form.
+
+- **Three surface levels instead of one.**
+  1. *Information* sits flat on the page with no box: the rating and surface on the pitch page (the price is now on its own line, larger), and the amenities as icon and word.
+  2. *Groups* sit on a filled panel with no outline: the booking card, address, opening hours, review, confirmation and spectator details, the profile. In Day mode white panels on paper get a soft shadow instead of a line.
+  3. *Things you press* sit on a new raised fill (`--raised`: `#1E2A44` at night, `#EAE6DC` by day): day and sort chips, free time slots, player filters, payment and Preferences choices, secondary buttons. Outlines stay only for fields you type into, and the dashed outline stays for booked times.
+- **Chosen options are inverted with a tick everywhere.** The payment and Preferences choices now work like the day and sort chips: light on dark, with a tick. Before, they showed a thicker outline.
+- **Disabled main button:** a solid dim lime (22% lime on panel) with faded text, instead of a dashed grey outline. The dashed outline in the most prominent spot read as broken. The dim lime still says "this is the next step, not ready yet", and the sentence above it still says why. No new hue, so lime stays the one action colour.
+- **More colour without breaking the colour rules:** home kit blue (team colour, never an action) now fills the Lineup progress bars, the match badge on Home and the profile avatar. The confirmed tick on Booking confirmed sits on a soft green tint (green is still success only).
+- **Lighter header:** the language mark lost its outline. It is a globe and the language mark in muted text, and highlights on hover, so the logo leads the header.
+- **Map:** Leaflet measured its box once, so when the box changed size after loading (the phone frame settling, a rotation, a narrower window) part of the map stayed blank and price pins hung off the edges. The map now measures again whenever its box changes and fits all the pitches again, unless the person has already moved or zoomed it.
+- **Checked:** `npm run contrast` now also covers text and muted text on the raised fill, the disabled button label, the kit bars and the success tint. Every pair passes AA in both modes. The Home stadium was not changed: it fills the first screen as designed.
+

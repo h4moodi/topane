@@ -118,7 +118,7 @@ export default function PitchDetail() {
           <About pitch={pitch} />
         </div>
 
-        <section aria-labelledby="pick-time" className="rounded-lg bg-panel p-4 ring-1 ring-divider max-sm:-mx-4 max-sm:rounded-none max-sm:ring-0 sm:p-5 lg:sticky lg:top-24 lg:self-start">
+        <section aria-labelledby="pick-time" className="rounded-lg bg-panel p-4 shadow-card max-sm:-mx-4 max-sm:rounded-none sm:p-5 lg:sticky lg:top-24 lg:self-start">
           <h2 id="pick-time" className="text-heading font-semibold">{t('pitch.pickTime')}</h2>
           <p className="mb-3 text-small text-muted">{t('pitch.pickTimeSub', { price: iqd(pitch.pricePerHour) })}</p>
           <DateStrip days={days} value={date} onChange={(d) => update({ date: d, time: null })} />
@@ -206,7 +206,7 @@ function SlotButton({ slot, selected, onPick }: { slot: Slot; selected: boolean;
       aria-label={slotText(slot.hour)}
       onClick={onPick}
       className={`flex min-h-14 items-center justify-center gap-1.5 rounded-lg border font-semibold transition-[transform,background-color,border-color] duration-150 active:scale-95 ${
-        selected ? 'border-ink bg-ink text-base' : 'border-line bg-base hover:border-ink'
+        selected ? 'border-ink bg-ink text-base' : 'border-transparent bg-raised hover:border-line'
       }`}
     >
       {selected && <CheckIcon aria-hidden size={18} weight="bold" />}
@@ -233,21 +233,22 @@ function About({ pitch }: { pitch: Pitch }) {
     <div className="flex flex-col gap-4">
       <div>
         <Title>{pitch.name}</Title>
-        <ul className="mt-3 flex flex-wrap gap-2 text-small">
-          <li className="inline-flex min-h-9 items-center rounded-full bg-panel px-3 ring-1 ring-divider">
+        {/* Plain facts sit flat on the page: no boxes, so the boxes left on screen are the things to use. */}
+        <p className="mt-1 text-heading">
+          <span className="font-semibold">{iqd(pitch.pricePerHour)}</span> <span className="text-body text-muted">{t('perHour')}</span>
+        </p>
+        <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-small">
+          <li className="inline-flex items-center">
             <Rating value={pitch.rating} count={pitch.reviewCount} />
           </li>
-          <li className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-panel px-3 ring-1 ring-divider">
+          <li className="inline-flex items-center gap-1.5">
             <SoccerBallIcon aria-hidden size={16} weight="fill" />
             {t('pitch.kind', { surface: surfaceKey ? t(surfaceKey) : pitch.surface.toLowerCase() })}
-          </li>
-          <li className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-panel px-3 ring-1 ring-divider">
-            <span className="font-semibold">{iqd(pitch.pricePerHour)}</span> <span className="text-muted">{t('perHour')}</span>
           </li>
         </ul>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-panel p-4 ring-1 ring-divider">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-panel p-4 shadow-card">
         <p className="flex items-start gap-2">
           <MapPinIcon aria-hidden size={20} weight="fill" className="mt-0.5 shrink-0 text-muted" />
           <span>{pitch.address}</span>
@@ -265,7 +266,7 @@ function About({ pitch }: { pitch: Pitch }) {
       </div>
 
       {lines.length > 0 && (
-        <details className="group rounded-lg bg-panel ring-1 ring-divider">
+        <details className="group rounded-lg bg-panel shadow-card">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 [&::-webkit-details-marker]:hidden">
             <span>
               <span className="font-semibold">{t('hours.title')}</span>
@@ -286,12 +287,12 @@ function About({ pitch }: { pitch: Pitch }) {
 
       <div>
         <h2 className="sr-only">{t('amenities.title')}</h2>
-        <ul className="flex flex-wrap gap-2">
+        <ul className="flex flex-wrap gap-x-5 gap-y-2">
           {pitch.amenities.map((a) => {
             const { label, icon: I } = AMENITY[a]
             return (
-              <li key={a} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-panel px-3 text-small ring-1 ring-divider">
-                <I aria-hidden size={18} weight="duotone" />
+              <li key={a} className="inline-flex items-center gap-2 text-small">
+                <I aria-hidden size={20} weight="duotone" className="text-muted" />
                 {t(label)}
               </li>
             )

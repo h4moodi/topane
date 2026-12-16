@@ -50,7 +50,7 @@ export default function Spectator() {
         <p className="mt-1 text-muted">{t('spec.sub', { pitch: booking.pitch.name })}</p>
       </div>
 
-      <dl className="mt-5 grid gap-3 rounded-lg border-2 border-divider bg-panel p-4 sm:grid-cols-2">
+      <dl className="mt-5 grid gap-3 rounded-lg bg-panel p-4 shadow-card sm:grid-cols-2">
         <div className="flex gap-3">
           <CalendarBlankIcon aria-hidden size={22} weight="fill" className="mt-0.5 shrink-0 text-muted" />
           <div>

@@ -65,7 +65,7 @@ export default function Lineup() {
         </div>
         <ol aria-hidden className="mt-2 grid grid-cols-5 gap-1.5">
           {SPOTS.map((s, i) => (
-            <li key={s.id} className={`h-2 rounded-full ${i < confirmedCount ? 'bg-ink' : 'border border-line'}`} />
+            <li key={s.id} className={`h-2 rounded-full ${i < confirmedCount ? 'bg-kit' : 'bg-raised'}`} />
           ))}
         </ol>
         <p className="mt-2 text-muted" aria-live="polite">
@@ -119,7 +119,7 @@ export default function Lineup() {
 function BookingCard({ booking }: { booking: Booking }) {
   const { t, shortDate, slot } = useI18n()
   return (
-    <section aria-label={t('lineup.bookingCard')} className="mt-4 rounded-lg border-2 border-divider bg-panel p-4">
+    <section aria-label={t('lineup.bookingCard')} className="mt-4 rounded-lg bg-panel p-4 shadow-card">
       <div className="flex gap-4">
         {booking.pitch.photo && <img src={booking.pitch.photo.src} alt="" className="size-20 shrink-0 rounded-md object-cover" />}
         <div className="min-w-0 flex-1">

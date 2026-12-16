@@ -23,7 +23,7 @@ export function DateStrip({
             aria-label={longDate(d)}
             onClick={() => onChange(d)}
             className={`flex min-h-16 min-w-16 shrink-0 flex-col items-center justify-center rounded-lg px-2 transition-colors duration-150 active:scale-[.97] ${
-              on ? 'bg-ink text-base' : 'bg-panel text-ink ring-1 ring-divider hover:ring-line'
+              on ? 'bg-ink text-base' : 'bg-raised text-ink ring-1 ring-transparent hover:ring-line'
             }`}
           >
             <span className={`whitespace-nowrap text-small ${on ? 'font-semibold' : 'text-muted'}`}>{dayTop(d)}</span>

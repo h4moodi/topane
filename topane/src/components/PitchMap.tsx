@@ -16,16 +16,51 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 }
 
+/**
+ * Shows every pitch. Leaflet measures its box only once, so if the box changes size later (the phone
+ * frame settling, a rotation, a narrower window) part of the map stays blank and pins hang off the
+ * edge. So the map re-measures whenever its box changes, and fits all the pitches again until the
+ * person has moved or zoomed the map themselves.
+ */
 function FitToPitches({ pitches }: { pitches: MapPitch[] }) {
   const map = useMap()
-  const done = useRef(false)
+  const touched = useRef(false)
+  useMapEvents({ dragstart: () => (touched.current = true) })
   useEffect(() => {
-    if (done.current || pitches.length === 0) return
-    done.current = true
-    const bounds = L.latLngBounds(pitches.map((p) => [p.location.lat, p.location.lng]))
-    map.fitBounds(bounds, { padding: [48, 48], maxZoom: 14 })
+    const box = map.getContainer()
+    const mark = () => (touched.current = true)
+    box.addEventListener('wheel', mark, { passive: true })
+    box.addEventListener('touchstart', mark, { passive: true })
+    box.addEventListener('keydown', mark)
+    const zoom = box.querySelector('.leaflet-control-zoom')
+    zoom?.addEventListener('click', mark)
+    return () => {
+      box.removeEventListener('wheel', mark)
+      box.removeEventListener('touchstart', mark)
+      box.removeEventListener('keydown', mark)
+      zoom?.removeEventListener('click', mark)
+    }
+  }, [map])
+  useEffect(() => {
+    if (pitches.length === 0) return
     map.attributionControl.setPrefix(false)
-  }, [map, pitches])
+    const bounds = L.latLngBounds(pitches.map((p) => [p.location.lat, p.location.lng]))
+    const fit = () => map.fitBounds(bounds, { padding: [48, 48], maxZoom: 14, animate: false })
+    fit()
+    const box = map.getContainer()
+    let last = `${box.clientWidth}x${box.clientHeight}`
+    const ro = new ResizeObserver(() => {
+      const size = `${box.clientWidth}x${box.clientHeight}`
+      if (size === last) return
+      last = size
+      map.invalidateSize({ pan: false })
+      if (!touched.current) fit()
+    })
+    ro.observe(box)
+    return () => ro.disconnect()
+    // Fit once per set of pitches: a new day changes only which are full, not where they are.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, pitches.length])
   return null
 }
 
@@ -167,7 +202,7 @@ export function PitchMap({
   const selected = pitches.find((p) => p.id === selectedId)
 
   return (
-    <div className={`relative overflow-hidden rounded-lg border-2 border-divider ${className}`}>
+    <div className={`relative overflow-hidden rounded-lg ${className}`}>
       <MapContainer
         center={[36.1912, 44.0092]}
         zoom={13}

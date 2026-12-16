@@ -142,6 +142,10 @@
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
+/* Netlify adds its badge to every page. Inside the phone frame it would cover the
+   tab bar, so only the copy on the page around the phone is shown. */
+.in-phone :is(#nl-badge-frame, iframe[title="Powered by Netlify"]) { display: none !important; }
+
 /* ---------- Checkered confirm button (idea 1) ---------- */
 .confirm-btn { isolation: isolate; }
 .confirm-checker {

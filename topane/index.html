@@ -22,7 +22,7 @@
           document.documentElement.dir = l === 'ckb' || l === 'ar' ? 'rtl' : 'ltr';
         }
         // Inside the phone frame shown on computers: no desktop scrollbar, like a phone.
-        if (window.self !== window.top) document.documentElement.classList.add('no-scrollbar');
+        if (window.self !== window.top) document.documentElement.classList.add('in-phone', 'no-scrollbar');
       } catch (e) {}
     </script>
   </head>
